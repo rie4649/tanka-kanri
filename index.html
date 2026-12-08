@@ -318,6 +318,8 @@
   .impRow.off { opacity:.45; }
   .impRow select.match { border-color:#16a34a; background:#f0fdf4; }
 
+  .delPeriodBtn { display:block; width:100%; margin-top:14px; padding:11px; font-size:13.5px; font-weight:bold; border-radius:10px; border:1.5px solid #fca5a5; background:#fff5f5; color:#b91c1c; }
+
   #printArea { display:none; }
   @media print {
     body > *:not(#printArea) { display:none !important; }
@@ -338,7 +340,7 @@
 <div id="lock">
   <div class="lockCard" id="lockCard">
     <div class="lockLogo">💹</div>
-    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/8-6</small></h1>
+    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/8-7</small></h1>
     <div class="lockSub">SEKINE PRICE BOARD</div>
     <div id="lockMsg">⚠️ パスワードを3回間違えるとロックがかかります</div>
     <input id="pw" type="password" placeholder="パスワード" onkeydown="if(event.key==='Enter')unlock()">
@@ -699,6 +701,7 @@
     <div id="inList"></div>
     <button class="primaryBtn" id="inSaveBtn" onclick="saveInput()">保存</button>
     <button class="closeBtn" onclick="closeInput()">キャンセル</button>
+    <button class="delPeriodBtn" id="inDelPeriodBtn" onclick="delPeriodRecords()">🗑 この日付の記録をまとめて削除</button>
   </div>
 </div>
 
@@ -2536,6 +2539,7 @@ function getInputTs(){
 async function loadExistingForDate(){
   const kind = IN.kind;
   if(!kind) return;
+  updateDelPeriodBtn();
   const st = S[kind];
   const target = st.list.find(c=>c.id===st.currentId);
   if(!target) return;
@@ -2596,6 +2600,45 @@ function renderInList(){
 function toggleNone(idx){
   IN.values[idx] = (IN.values[idx]==='none') ? '' : 'none';
   renderInList();
+}
+/* 版12/8-7: 入力画面で選んでいる日付(月・前半後半)の記録を、全部の品目まとめて削除 */
+function periodLabel(ts, freq){
+  const d = new Date(ts);
+  if(freq==='monthly') return `${d.getFullYear()}年${d.getMonth()+1}月`;
+  if(freq==='half') return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()<=15?'前半':'後半'}`;
+  return fmtDate(ts);
+}
+function updateDelPeriodBtn(){
+  const btn = document.getElementById('inDelPeriodBtn');
+  if(!btn || !IN.kind) return;
+  const target = S[IN.kind].list.find(c=>c.id===S[IN.kind].currentId);
+  const ts = getInputTs();
+  btn.textContent = (target && ts) ? `🗑 ${periodLabel(ts, freqOf(IN.kind, target))}の記録をまとめて削除` : '🗑 この日付の記録をまとめて削除';
+}
+async function delPeriodRecords(){
+  const kind = IN.kind;
+  if(!kind) return;
+  const target = S[kind].list.find(c=>c.id===S[kind].currentId);
+  const ts = getInputTs();
+  if(!target || !ts){ toast('日付を選んでください'); return; }
+  const freq = freqOf(kind, target);
+  const key = dateKeyOf(ts, freq);
+  const label = periodLabel(ts, freq);
+  try{
+    await loadHist(kind, target.id, true);   // ほかの人の入力も入った最新の履歴で調べる
+    const hist = await getHist(kind, target.id);
+    const hits = hist.filter(r=> dateKeyOf(Number(r.ts), freq) === key);
+    if(!hits.length){ toast(`${label}の記録はありません`); return; }
+    const items = [...new Set(hits.map(r=>r.item))];
+    const sample = items.slice(0,8).join('、') + (items.length>8 ? ` ほか${items.length-8}品目` : '');
+    if(!confirm(`「${target.name}」の ${label} の記録を削除します。\n\n${items.length}品目・${hits.length}件\n(${sample})\n\n削除すると、今の単価はその前の記録から自動で計算し直されます。\nよろしいですか?`)) return;
+    const ids = new Set(hits.map(r=>r.id));
+    await histMutate([{kind, tid:target.id, fn: recs => recs.filter(r=> !ids.has(r.id))}]);
+    await recalcItems(kind, target.id, items);
+    await loadAll();
+    toast(`🗑 ${label}の記録 ${hits.length}件を削除しました`);
+    loadExistingForDate();
+  }catch(e){ saveErr(e,'削除に失敗しました'); }
 }
 function closeInput(){ document.getElementById('inputOverlay').classList.remove('show'); IN.kind=null; IN.values={}; }
 
