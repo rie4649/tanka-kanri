@@ -307,6 +307,17 @@
   .ttable.gt td .na { color:#9ca3af; font-weight:normal; font-size:13px; }
   .tblMoreBtn { display:block; width:100%; margin-top:8px; padding:10px; font-size:13px; font-weight:bold; border-radius:10px; border:1.5px dashed #b9ccbc; background:#fff; color:#3c5543; }
 
+  /* 📥 過去単価の取り込み (版12/8-6) */
+  .impSec { border:1.5px solid #b9ccbc; border-radius:12px; padding:10px; margin-bottom:12px; background:#fafdfb; }
+  .impSec h4 { font-size:15px; color:#166534; margin-bottom:6px; }
+  .impRow { display:flex; align-items:center; gap:8px; padding:7px 2px; border-bottom:1px solid #edf3ee; font-size:13.5px; }
+  .impRow input[type=checkbox] { width:20px; height:20px; flex:0 0 auto; }
+  .impRow .xn { flex:1; min-width:0; word-break:break-all; line-height:1.35; }
+  .impRow .xn small { display:block; color:#6b7f70; font-size:11px; }
+  .impRow select { flex:0 0 46%; max-width:46%; padding:7px; font-size:13px; border:1.5px solid #cfdcd2; border-radius:8px; background:#fff; }
+  .impRow.off { opacity:.45; }
+  .impRow select.match { border-color:#16a34a; background:#f0fdf4; }
+
   #printArea { display:none; }
   @media print {
     body > *:not(#printArea) { display:none !important; }
@@ -327,7 +338,7 @@
 <div id="lock">
   <div class="lockCard" id="lockCard">
     <div class="lockLogo">💹</div>
-    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/8-5</small></h1>
+    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/8-6</small></h1>
     <div class="lockSub">SEKINE PRICE BOARD</div>
     <div id="lockMsg">⚠️ パスワードを3回間違えるとロックがかかります</div>
     <input id="pw" type="password" placeholder="パスワード" onkeydown="if(event.key==='Enter')unlock()">
@@ -514,6 +525,17 @@
       <textarea class="bulk" id="bulkSouba" placeholder="銅型,2132&#10;2号銅,2072&#10;上銅新切"></textarea>
       <button class="addBtn" style="width:100%" onclick="bulkAdd('souba')">一括登録</button>
       <div class="tagList" id="soubaItemTags" style="margin-top:10px"></div>
+    </div>
+    <div class="card" style="border:2px solid #fdba74;">
+      <h2>📥 過去単価を取り込む</h2>
+      <div class="note">
+        FAXで届いた価格表(<b>花村産業</b> 2024年2月〜・<b>恒成</b> 2024年8月〜・<b>信越軽金属</b> 2024年11月〜)を、相場の会社の<b>履歴</b>として入れます。<br>
+        ・押すと先に<b>確認画面</b>が出ます。FAXの品名をアプリのどの品目に入れるかを選べます(似た名前は自動で合わせます)。<b>アプリにない品名は新しい品目として増やせます</b>。<br>
+        ・<b>同じ品目・同じ日付の記録がすでにあるときは、アプリの記録を残します</b>(何回押しても二重になりません)。<br>
+        ・念のため、取り込む前に下の「💾 まるごとバックアップ」を取っておくと安心です。
+      </div>
+      <div class="note" id="impInfo" style="font-size:13px;"></div>
+      <button class="addBtn" style="width:100%;background:#c2410c" onclick="openImport()">📥 過去単価の確認画面を開く</button>
     </div>
     <div class="card">
       <h2>パスワード変更</h2>
@@ -836,6 +858,16 @@
   </div>
 </div>
 
+<!-- 📥 過去単価の取り込み (版12/8-6) -->
+<div class="overlay" id="impOverlay" onclick="if(event.target===this)closeImport()">
+  <div class="sheet">
+    <h3>📥 過去単価を取り込む</h3>
+    <div id="impBody"><div class="empty">読み込み中…</div></div>
+    <button class="primaryBtn" id="impRunBtn" onclick="runImport()" style="background:#c2410c">📥 取り込む</button>
+    <button class="closeBtn" onclick="closeImport()">閉じる</button>
+  </div>
+</div>
+
 <div id="printArea"></div>
 <div id="toast"></div>
 
@@ -975,6 +1007,7 @@ const CONFIG_READY = db.collection('tankaConfig').doc('main').get().then(async d
     LAST_BACKUP = Number(v.lastBackupAt)||0;
     EC_SEEDED = !!v.emitCompSeeded;
     if(Array.isArray(v.shoueiDerived) && v.shoueiDerived.length) SH_DERIVED = cloneDerived(v.shoueiDerived);
+    IMP_LAST = Number(v.kakoImportAt)||0;   // 版12/8-6 過去単価を前回取り込んだ日時
   }
   if(!MIGRATED && !(d.exists && d.data().passcode)){
     // まだ引っ越し前:前の保存場所のパスワードで開けるように
@@ -4891,6 +4924,266 @@ function pastUnpin(){ PAST.pin = null; runPast(); }
 function pastCSV(){
   if(!PAST.csv || PAST.csv.length<2){ toast('保存する結果がありません'); return; }
   downloadCSV(`過去単価_${ymd()}.csv`, PAST.csv);
+}
+
+/* ================================================================
+   📥 過去単価を取り込む(版12/8-6)
+   kako-tanka.json(花村産業・恒成・信越軽金属のFAXを転記したもの)を
+   相場の会社の履歴(tankaHist)に入れる。
+   ・同じ品目・同じ日付(前半後半の会社は同じ半月)の記録がアプリにあれば、アプリの記録を残す
+   ・アプリにない品名は、選べば新しい品目として足す
+   ================================================================ */
+const IMP_FILE = './kako-tanka.json';
+const IMP = { data:null, secs:[], busy:false };
+let IMP_LAST = 0;
+// 名前をくらべるための形(空白・かっこを消す/真中→真鍮、錫→スズ など呼び方の違いをそろえる)
+function impNorm(s){
+  return String(s||'').normalize('NFKC').toLowerCase()
+    .replace(/真中/g,'真鍮').replace(/真ちゅう/g,'真鍮').replace(/錫/g,'スズ').replace(/燐/g,'リン').replace(/りん/g,'リン')
+    .replace(/[\s　()\[\]【】「」・,.、。\-ー―~〜]/g,'');
+}
+function impComp(t){ return (t && t!=='__new__' && t!=='__skip__') ? S.souba.list.find(c=>c.id===t) : null; }
+function impDefaultTarget(sec){
+  const c = S.souba.list.find(c=>c.name===sec.name) || S.souba.list.find(c=>(sec.match||[]).some(m=>c.name.includes(m)));
+  return c ? c.id : '__new__';
+}
+function impBuildMap(sec, target){
+  const comp = impComp(target);
+  const apps = comp ? (comp.items||[]).map(it=>({key:hk(it), nn:impNorm(it.n)})) : [];
+  const used = new Set();
+  const res = sec.items.map(()=>({on:true, to:'__new__'}));
+  // ① 同じ名前
+  sec.items.forEach((x,j)=>{
+    const a = apps.find(a=>!used.has(a.key) && a.nn===impNorm(x.n));
+    if(a){ res[j].to = a.key; used.add(a.key); }
+  });
+  // ② 片方がもう片方を含む名前(3文字以上)
+  sec.items.forEach((x,j)=>{
+    if(res[j].to!=='__new__') return;
+    const xn = impNorm(x.n);
+    let best = null;
+    apps.forEach(a=>{
+      if(used.has(a.key)) return;
+      const short = a.nn.length < xn.length ? a.nn : xn;
+      if(short.length < 3) return;
+      if(!(a.nn.includes(xn) || xn.includes(a.nn))) return;
+      const diff = Math.abs(a.nn.length - xn.length);
+      if(!best || diff < best.diff) best = {a, diff};
+    });
+    if(best){ res[j].to = best.a.key; used.add(best.a.key); }
+  });
+  return res;
+}
+function renderImpInfo(){
+  const el = document.getElementById('impInfo');
+  if(el) el.textContent = IMP_LAST ? `前回の取り込み: ${fmtDateTime(IMP_LAST)}` : '';
+}
+CONFIG_READY.then(()=>renderImpInfo());
+async function openImport(){
+  document.getElementById('impOverlay').classList.add('show');
+  const body = document.getElementById('impBody');
+  body.innerHTML = '<div class="empty">読み込み中…</div>';
+  if(!IMP.data){
+    try{
+      const r = await fetch(IMP_FILE + '?t=' + Date.now(), {cache:'no-store'});
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      IMP.data = await r.json();
+    }catch(e){
+      console.error(e);
+      body.innerHTML = `<div class="empty">取り込み用のファイル(kako-tanka.json)が見つかりません。<br>index.html と同じ場所(GitHub)にアップロードしてから、もう一度押してください。</div>`;
+      return;
+    }
+  }
+  IMP.secs = IMP.data.sections.map(sec=>{
+    const target = impDefaultTarget(sec);
+    return {sec, target, newName: sec.name, map: impBuildMap(sec, target)};
+  });
+  renderImport();
+}
+function closeImport(){ if(IMP.busy) return; document.getElementById('impOverlay').classList.remove('show'); }
+function impPeriod(sec){
+  let a=null, b=null, n=0;
+  sec.items.forEach(x=>{ x.s.forEach(r=>{ n++; if(!a||r[0]<a) a=r[0]; if(!b||r[0]>b) b=r[0]; }); });
+  return {a, b, n};
+}
+function renderImport(){
+  const d = IMP.data;
+  let html = `<div class="note">${(d.notes||[]).map(t=>'・'+esc(t)).join('<br>')}</div>`;
+  IMP.secs.forEach((ps,i)=>{
+    const sec = ps.sec, pr = impPeriod(sec);
+    const comp = impComp(ps.target);
+    const opts = S.souba.list.map(c=>`<option value="${c.id}" ${ps.target===c.id?'selected':''}>${esc(c.name)}</option>`).join('')
+      + `<option value="__new__" ${ps.target==='__new__'?'selected':''}>＋ 新しい会社を作って入れる</option>`
+      + `<option value="__skip__" ${ps.target==='__skip__'?'selected':''}>取り込まない</option>`;
+    html += `<div class="impSec"><h4>${esc(sec.name)}</h4>
+      <div class="note" style="margin-bottom:6px;">${sec.items.length}品目 ・ ${pr.a?shoueiDate(pr.a):''}〜${pr.b?shoueiDate(pr.b):''} ・ 記録 ${fmtNum(pr.n)}件${sec.freq==='half'?' ・ 前半/後半':''}</div>
+      <div class="field"><label>入れる先(相場の会社)</label><select onchange="impSetTarget(${i}, this.value)">${opts}</select></div>`;
+    if(ps.target==='__new__') html += `<div class="field"><label>新しい会社の名前</label><input value="${esc(ps.newName)}" oninput="IMP.secs[${i}].newName=this.value"></div>`;
+    if(comp && freqOf('souba', comp) !== sec.freq) html += `<div class="note" style="color:#b45309;font-weight:bold;">⚠ この会社の改定タイプは「${FREQ_LABEL[freqOf('souba', comp)]}」です。FAXは「${sec.freq==='half'?'前半後半':'都度(日付)'}」なので、表の見え方が少し変わることがあります。</div>`;
+    if(ps.target!=='__skip__'){
+      const itemOpts = comp ? (comp.items||[]).map(it=>hk(it)) : [];
+      const nMatch = ps.map.filter(m=>m.on && m.to!=='__new__').length, nNew = ps.map.filter(m=>m.on && m.to==='__new__').length;
+      html += `<div class="note" style="font-size:12.5px;">左がFAXの品名、右がアプリの入れ先です。緑の枠は<b>アプリにある品目に入ります</b>(${nMatch}品目)。「＋新しい品目」は<b>品目が増えます</b>(${nNew}品目)。いらない品目はチェックを外してください。</div>
+        <div class="rowBtns" style="margin:0 0 6px;"><button class="miniBtn" onclick="impAll(${i},true)">全部チェック</button><button class="miniBtn" onclick="impAll(${i},false)">全部はずす</button><button class="miniBtn" onclick="impOnlyMatch(${i})">アプリにある品目だけ</button></div>`;
+      sec.items.forEach((x,j)=>{
+        const m = ps.map[j];
+        const sel = `<option value="__new__">＋ 新しい品目「${esc(x.n)}」</option>` + itemOpts.map(k=>`<option value="${esc(k)}" ${m.to===k?'selected':''}>→ ${esc(k)}</option>`).join('');
+        const last = x.s[x.s.length-1];
+        html += `<div class="impRow ${m.on?'':'off'}"><input type="checkbox" ${m.on?'checked':''} onchange="impToggle(${i},${j},this.checked)">
+          <div class="xn">${esc(x.n)}<small>${x.s.length}回 ・ 最後 ${shoueiDate(last[0])} ${fmtNum(last[1])}円</small></div>
+          <select class="${m.to!=='__new__'?'match':''}" onchange="impTo(${i},${j},this.value)">${sel}</select></div>`;
+      });
+    }
+    html += `</div>`;
+  });
+  document.getElementById('impBody').innerHTML = html;
+}
+function impSetTarget(i, v){ const ps = IMP.secs[i]; ps.target = v; ps.map = impBuildMap(ps.sec, v); renderImport(); }
+function impToggle(i, j, on){ IMP.secs[i].map[j].on = on; renderImport(); }
+function impTo(i, j, v){ IMP.secs[i].map[j].to = v; renderImport(); }
+function impAll(i, on){ IMP.secs[i].map.forEach(m=>m.on=on); renderImport(); }
+function impOnlyMatch(i){ IMP.secs[i].map.forEach(m=>m.on = m.to!=='__new__'); renderImport(); }
+
+async function runImport(){
+  if(IMP.busy || !IMP.data) return;
+  const plan = IMP.secs.filter(ps=>ps.target!=='__skip__' && ps.map.some(m=>m.on));
+  if(!plan.length){ toast('取り込む品目がありません'); return; }
+  for(const ps of plan){
+    const seen = {};
+    for(let j=0;j<ps.map.length;j++){
+      const m = ps.map[j]; if(!m.on || m.to==='__new__') continue;
+      if(seen[m.to]){ alert(`「${ps.sec.name}」で「${ps.sec.items[seen[m.to]-1].n}」と「${ps.sec.items[j].n}」が、どちらも「${m.to}」に入るようになっています。\nどちらかを直してください。`); return; }
+      seen[m.to] = j+1;
+    }
+    if(ps.target==='__new__' && !(ps.newName||'').trim()){ alert('新しい会社の名前を入れてください'); return; }
+  }
+  const lines = plan.map(ps=>{
+    const comp = impComp(ps.target);
+    const on = ps.map.filter(m=>m.on);
+    return `・${ps.sec.name} → ${comp?comp.name:'(新しい会社)'+ps.newName.trim()}:${on.length}品目(うち新しい品目 ${on.filter(m=>m.to==='__new__').length})`;
+  });
+  if(!confirm(`次の内容で取り込みます。\n\n${lines.join('\n')}\n\n同じ品目・同じ日付の記録がすでにあるときは、アプリの記録を残します。\nよろしいですか?`)) return;
+  const btn = document.getElementById('impRunBtn');
+  IMP.busy = true; btn.disabled = true; btn.textContent = '取り込み中…(画面を閉じないでください)';
+  try{
+    const results = [];
+    for(const ps of plan){
+      let comp = impComp(ps.target);
+      if(!comp){
+        const name = ps.newName.trim();
+        comp = S.souba.list.find(c=>c.name===name);
+        if(!comp){
+          const order = S.souba.list.length ? Math.max(...S.souba.list.map(c=>c.order||0))+1 : 0;
+          const freq = ps.sec.freq || 'adhoc';
+          const ref = await db.collection(COL.souba).add({name, order, items:[], freq});
+          comp = {id:ref.id, name, order, items:[], freq};
+          S.souba.list.push(comp);
+        }
+      }
+      btn.textContent = `取り込み中…「${comp.name}」`;
+      const r = await impSection(ps, comp);
+      results.push(`・${comp.name}:記録 ${fmtNum(r.added)}件を追加${r.skipped?`(同じ日付が先にあった ${fmtNum(r.skipped)}件は飛ばしました)`:''}${r.newItems?` / 品目 ${r.newItems}件を追加`:''}${r.kept?` / 今の単価のほうが新しい ${r.kept}品目はそのまま`:''}`);
+    }
+    IMP_LAST = Date.now();
+    try{ await db.collection('tankaConfig').doc('main').set({kakoImportAt: IMP_LAST}, {merge:true}); }catch(e){ console.warn(e); }
+    renderImpInfo();
+    await loadAll();
+    IMP.busy = false;
+    closeImport();
+    alert('✅ 取り込みが終わりました\n\n' + results.join('\n') + '\n\n相場タブで品名をタップすると履歴・グラフ、「📋表」や「🔎過去」で前の単価が見られます。');
+  }catch(e){
+    saveErr(e, '取り込みに失敗しました');
+  }finally{
+    IMP.busy = false; btn.disabled = false; btn.textContent = '📥 取り込む';
+  }
+}
+// FAXの1件 → 記録の日時(前半後半の会社は 5日/20日、ほかはその日)
+function impTs(r, freq){
+  const [y, mo, da] = r[0].split('-').map(Number);
+  if(freq==='half'){ const h = r[2] || (da<=15?'A':'B'); return new Date(y, mo-1, h==='A'?5:20, 12, 0, 0).getTime(); }
+  if(freq==='monthly') return new Date(y, mo-1, 1, 12, 0, 0).getTime();
+  return new Date(y, mo-1, da, 12, 0, 0).getTime();
+}
+async function impSection(ps, comp){
+  const tid = comp.id;
+  await loadHist('souba', tid, true);   // ほかの人の入力も入った最新の履歴で調べる
+  const hist = await getHist('souba', tid);
+  const snap = await db.collection(COL.souba).doc(tid).get();
+  const cdata = snap.exists ? snap.data() : {};
+  const freq = freqOf('souba', {...comp, ...cdata});
+  const have = new Set(hist.map(r=> r.item + '|' + dateKeyOf(Number(r.ts), freq)));
+  const items = cdata.items || [];
+  const addItems = [];
+  const plan = [];
+  ps.sec.items.forEach((x,j)=>{
+    const m = ps.map[j];
+    if(!m.on || !x.s.length) return;
+    let key = m.to;
+    if(key==='__new__'){
+      key = x.n;
+      if(!items.some(it=>hk(it)===key) && !addItems.some(a=>a.n===key)) addItems.push({n:key, p:null, pp:null, t:null});
+    }
+    plan.push({x, key, it: items.find(it=>hk(it)===key)});
+  });
+  // 品目を先に増やす(履歴だけ先に入って品目が無い、を防ぐ)
+  if(addItems.length){
+    await db.runTransaction(async tx=>{
+      const ref = db.collection(COL.souba).doc(tid);
+      const d = await tx.get(ref);
+      const cur = d.exists ? (d.data().items||[]) : [];
+      const add = addItems.filter(a=>!cur.some(it=>hk(it)===a.n));
+      if(add.length) tx.update(ref, {items: cur.concat(add)});
+    });
+  }
+  const recs = [];
+  let skipped = 0;
+  plan.forEach(({x, key, it})=>{
+    let prev = null;
+    const seenK = new Set();
+    x.s.forEach(r=>{
+      const ts = impTs(r, freq), p = r[1];
+      const dk = key + '|' + dateKeyOf(ts, freq);
+      if(have.has(dk) || seenK.has(dk)){ skipped++; prev = p; return; }
+      seenK.add(dk);
+      const rec = {id:newRecId(), item:key, oldPrice:prev, newPrice:p, ts};
+      if(it && it.e){ rec.name = it.n; rec.emitter = it.e; }
+      recs.push(rec);
+      prev = p;
+    });
+  });
+  // 1年分の記録がFirebaseの1件の上限(1MB)に近づかないか、先に確かめる
+  const byY = {};
+  hist.concat(recs).forEach(r=>{ const y = yearOf(r.ts); byY[y] = (byY[y]||0) + JSON.stringify(cleanRec(r)).length; });
+  const big = Object.entries(byY).find(([y, n])=>n > 850000);
+  if(big) throw new Error(`「${comp.name}」の${big[0]}年の記録が多すぎて、1回で保存できません。取り込む品目を減らしてください`);
+  if(recs.length) await histAdd('souba', tid, recs);
+  // 今の単価を計算し直す(アプリの今の単価のほうが新しい品目はさわらない)
+  const keys = [...new Set(plan.map(p=>p.key))];
+  const all = await getHist('souba', tid);
+  let kept = 0;
+  await db.runTransaction(async tx=>{
+    const ref = db.collection(COL.souba).doc(tid);
+    const d = await tx.get(ref);
+    if(!d.exists) return;
+    const its = [...(d.data().items||[])];
+    let last = Number(d.data().lastUpdated)||0, changed = false;
+    kept = 0;
+    keys.forEach(key=>{
+      const i = its.findIndex(it=>hk(it)===key);
+      if(i<0) return;
+      const rows = all.filter(r=>r.item===key).sort((a,b)=>b.ts-a.ts);
+      if(!rows.length) return;
+      const latest = rows[0], it = its[i];
+      if(it.t && Number(it.t) >= Number(latest.ts)){ kept++; return; }
+      let pv = null;
+      for(let j=1;j<rows.length;j++){ if(rows[j].newPrice !== latest.newPrice){ pv = rows[j].newPrice; break; } }
+      its[i] = {...it, p:latest.newPrice, t:latest.ts, pp:pv, none: latest.newPrice==null};
+      changed = true;
+      if(latest.ts > last) last = latest.ts;
+    });
+    if(changed) tx.update(ref, {items:its, lastUpdated:last});
+  });
+  return {added: recs.length, skipped, newItems: addItems.length, kept};
 }
 
 /* ===== PWA ===== */
