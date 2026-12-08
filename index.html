@@ -340,7 +340,7 @@
 <div id="lock">
   <div class="lockCard" id="lockCard">
     <div class="lockLogo">💹</div>
-    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/8-8</small></h1>
+    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/8-9</small></h1>
     <div class="lockSub">SEKINE PRICE BOARD</div>
     <div id="lockMsg">⚠️ パスワードを3回間違えるとロックがかかります</div>
     <input id="pw" type="password" placeholder="パスワード" onkeydown="if(event.key==='Enter')unlock()">
@@ -2649,9 +2649,10 @@ async function delPeriodRecords(){
       const last = Math.max(0, ...(d.data().items||[]).map(it=>Number(it.t)||0));
       tx.update(ref, {lastUpdated: last || null});
     });
+    // 版12/8-9: 入力欄に前の値が残ったまま保存されないよう、入力画面を閉じて一覧に戻る
+    closeInput();
     await loadAll();
-    toast(`🗑 ${label}の記録を削除しました(${items.length}品目)`);
-    loadExistingForDate();
+    alert(`🗑 ${label}の記録を削除しました(${items.length}品目)\n\n今の単価は、その前の記録に戻りました。`);
   }catch(e){ saveErr(e,'削除に失敗しました'); }
 }
 function closeInput(){ document.getElementById('inputOverlay').classList.remove('show'); IN.kind=null; IN.values={}; }
