@@ -340,7 +340,7 @@
 <div id="lock">
   <div class="lockCard" id="lockCard">
     <div class="lockLogo">💹</div>
-    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/8-7</small></h1>
+    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/8-8</small></h1>
     <div class="lockSub">SEKINE PRICE BOARD</div>
     <div id="lockMsg">⚠️ パスワードを3回間違えるとロックがかかります</div>
     <input id="pw" type="password" placeholder="パスワード" onkeydown="if(event.key==='Enter')unlock()">
@@ -2628,15 +2628,29 @@ async function delPeriodRecords(){
     await loadHist(kind, target.id, true);   // ほかの人の入力も入った最新の履歴で調べる
     const hist = await getHist(kind, target.id);
     const hits = hist.filter(r=> dateKeyOf(Number(r.ts), freq) === key);
-    if(!hits.length){ toast(`${label}の記録はありません`); return; }
-    const items = [...new Set(hits.map(r=>r.item))];
+    // 版12/8-8: 履歴には無いのに「今の単価」だけがこの月になっている品目も直す
+    const snap = await db.collection(COL[kind]).doc(target.id).get();
+    const curItems = snap.exists ? (snap.data().items||[]) : (target.items||[]);
+    const stale = curItems.filter(it=> it.t && dateKeyOf(Number(it.t), freq) === key).map(it=>hk(it));
+    const items = [...new Set(hits.map(r=>r.item).concat(stale))];
+    if(!items.length){ toast(`${label}の記録はありません`); return; }
     const sample = items.slice(0,8).join('、') + (items.length>8 ? ` ほか${items.length-8}品目` : '');
-    if(!confirm(`「${target.name}」の ${label} の記録を削除します。\n\n${items.length}品目・${hits.length}件\n(${sample})\n\n削除すると、今の単価はその前の記録から自動で計算し直されます。\nよろしいですか?`)) return;
-    const ids = new Set(hits.map(r=>r.id));
-    await histMutate([{kind, tid:target.id, fn: recs => recs.filter(r=> !ids.has(r.id))}]);
+    if(!confirm(`「${target.name}」の ${label} の記録を削除します。\n\n${items.length}品目(履歴 ${hits.length}件)\n(${sample})\n\n削除すると、今の単価はその前の記録から自動で計算し直されます。\nよろしいですか?`)) return;
+    if(hits.length){
+      const ids = new Set(hits.map(r=>r.id));
+      await histMutate([{kind, tid:target.id, fn: recs => recs.filter(r=> !ids.has(r.id))}]);
+    }
     await recalcItems(kind, target.id, items);
+    // 「最終更新」も、残った単価のいちばん新しい日付に合わせる
+    await db.runTransaction(async tx=>{
+      const ref = db.collection(COL[kind]).doc(target.id);
+      const d = await tx.get(ref);
+      if(!d.exists) return;
+      const last = Math.max(0, ...(d.data().items||[]).map(it=>Number(it.t)||0));
+      tx.update(ref, {lastUpdated: last || null});
+    });
     await loadAll();
-    toast(`🗑 ${label}の記録 ${hits.length}件を削除しました`);
+    toast(`🗑 ${label}の記録を削除しました(${items.length}品目)`);
     loadExistingForDate();
   }catch(e){ saveErr(e,'削除に失敗しました'); }
 }
