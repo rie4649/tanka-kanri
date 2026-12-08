@@ -293,6 +293,18 @@
   .pastMoreBtn { display:block; width:100%; padding:10px; font-size:13px; font-weight:bold; border:none; border-top:1px dashed #cbd8ce; background:#f8faf9; color:#3c5543; }
   @media (max-width:560px){ .pastTbl .c { display:none; } .pastTbl td.n small.cm { display:block; } }
   @media (min-width:561px){ .pastTbl td.n small.cm { display:none; } }
+  /* 版12/8-5 相場の表:数字を大きく・差は見出しにまとめる */
+  table.ttable.gt { font-size:15px; }
+  .ttable.gt th { font-size:13px; padding:7px 6px; line-height:1.3; }
+  .ttable.gt th.latest { background:#d1fae5; }
+  .ttable.gt th .hdf { display:block; font-size:12px; margin-top:2px; }
+  .ttable.gt th .hdf.up { color:#c0392b; } .ttable.gt th .hdf.down { color:#1d4ed8; } .ttable.gt th .hdf.flat { color:#6b7280; font-weight:normal; }
+  .ttable.gt td:not(.nm) { font-size:16px; font-weight:bold; color:#1c2b21; padding:10px 8px; }
+  .ttable.gt td.nm { font-size:14px; }
+  .ttable.gt td .odd { display:block; font-size:11.5px; font-weight:bold; }
+  .ttable.gt td .odd.up { color:#c0392b; } .ttable.gt td .odd.down { color:#1d4ed8; } .ttable.gt td .odd.flat { color:#6b7280; }
+  .ttable.gt td.oddc { background:#fef9c3; }
+  .ttable.gt td .na { color:#9ca3af; font-weight:normal; font-size:13px; }
   .tblMoreBtn { display:block; width:100%; margin-top:8px; padding:10px; font-size:13px; font-weight:bold; border-radius:10px; border:1.5px dashed #b9ccbc; background:#fff; color:#3c5543; }
 
   #printArea { display:none; }
@@ -315,7 +327,7 @@
 <div id="lock">
   <div class="lockCard" id="lockCard">
     <div class="lockLogo">💹</div>
-    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/8-4</small></h1>
+    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/8-5</small></h1>
     <div class="lockSub">SEKINE PRICE BOARD</div>
     <div id="lockMsg">⚠️ パスワードを3回間違えるとロックがかかります</div>
     <input id="pw" type="password" placeholder="パスワード" onkeydown="if(event.key==='Enter')unlock()">
@@ -811,7 +823,6 @@
     <h3>🔎 相場の過去単価検索</h3>
     <div class="pastCond">
       <div class="pcRow"><label>日付</label><input type="date" id="pastFrom" onchange="runPast()"><span>〜</span><input type="date" id="pastTo" onchange="runPast()"></div>
-      <div class="pastQuick" id="pastQuick"></div>
       <input type="hidden" id="pastScope" value="souba">
       <div class="pcRow"><label>会社</label><select id="pastComp" onchange="runPast()"></select></div>
       <div class="pcRow"><label>品名</label><input id="pastQ" placeholder="一部でOK(空欄=全部) 例: 銅" oninput="pastQueued()" onkeydown="if(event.key==='Enter')runPast()"><button class="pcBtn" onclick="runPast()">🔍 検索</button></div>
@@ -1384,6 +1395,34 @@ async function renderTable(kind, target, box){
   const moreN = (allKeys || tb.keys).length - keys.length;
   if(!keys.length){ box.innerHTML = '<div class="empty">まだ記録がありません。<br>「✏️入力」から単価を入れて保存すると、<br>ここに表ができていきます</div>'; return; }
   const q = document.getElementById(kind+'Search').value.trim();
+  if(kind==='souba'){
+    // 版12/8-5: 相場は「前回との差」を日付の見出しにまとめる
+    const all = allKeys || tb.keys;
+    const rows = [];
+    (target.items||[]).forEach(it=>{
+      if(!matchQ(it, q)) return;
+      const key = hk(it);
+      const cells = keys.map(dk=>{
+        const cell = map[key]?.[dk];
+        if(!cell) return null;
+        let d = null;
+        if(cell.price!=null){
+          for(let j=all.indexOf(dk)+1; j<all.length; j++){
+            const prev = map[key]?.[all[j]];
+            if(prev && prev.price!=null){ d = round2(cell.price - prev.price); break; }
+          }
+        }
+        return {v:cell.price, d};
+      });
+      const subName = [it.e, it.u?`円/${it.u}`:'', it.c==='trans'?'🚚':''].filter(Boolean).join(' ');
+      rows.push({name:`${esc(it.n)}${subName?`<span class="em">${esc(subName)}</span>`:''}`, cells});
+    });
+    if(!rows.length){ box.innerHTML = '<div class="empty">該当する品名がありません</div>'; return; }
+    box.innerHTML = groupedTableHtml(rows, keys.map(dk=>labelOf(keyTs[dk])))
+      + (moreN>0 ? `<button class="tblMoreBtn" onclick="tblMore('${kind}','${target.id}',${baseN})">◀ さらに前の${Math.min(baseN, moreN)}回分も表示(あと${moreN}回分)</button>` : '')
+      + `<div class="meta" style="margin-top:6px;">💡 品名や日付をしぼって見たいときは「🔎過去」ボタンが便利です</div>`;
+    return;
+  }
   let body = '';
   (target.items||[]).forEach(it=>{
     if(!matchQ(it, q)) return;
@@ -1421,6 +1460,41 @@ function tblMore(kind, tid, step){
   const k = kind+'_'+tid;
   S.tblN[k] = Math.max(step, S.tblN[k]||0) + step;
   renderList(kind);
+}
+
+/* 版12/8-5: 相場の表(差を見出しにまとめる)
+   rows: [{name, cells:[{v, d}|null]}]  d = 前回との差
+   その日に半分以上の品目が同じだけ動いたら、その差を日付の見出しに1回だけ出す。
+   マスには単価だけを出し、見出しと違う動きをした品目だけ、マスに差を出す。 */
+function groupedTableHtml(rows, labels){
+  const common = labels.map((_,c)=>{
+    const cnt = {}; let tot = 0;
+    rows.forEach(r=>{ const x = r.cells[c]; if(x && x.d!=null){ tot++; cnt[x.d] = (cnt[x.d]||0)+1; } });
+    let best = null, bn = 0;
+    Object.entries(cnt).forEach(([d,n])=>{ if(n>bn){ bn=n; best=Number(d); } });
+    return (tot>=2 && bn>=2 && bn >= tot*0.5) ? best : null;
+  });
+  const dTxt = d => d>0 ? `▲+${fmtNum(d)}` : (d<0 ? `▼${fmtNum(d)}` : '±0');
+  const head = labels.map((lb,c)=>{
+    const cd = common[c];
+    const sub = (cd!=null && cd!==0) ? `<span class="hdf ${cd>0?'up':'down'}">${dTxt(cd)}</span>` : (cd===0 ? `<span class="hdf flat">変わらず</span>` : '');
+    return `<th class="${c===0?'latest':''}">${lb}${sub}</th>`;
+  }).join('');
+  const body = rows.map(r=>{
+    const tds = r.cells.map((x,c)=>{
+      if(!x) return `<td class="${c===0?'latest':''}"></td>`;
+      const val = x.v==null ? '<span class="na">なし</span>' : fmtNum(x.v);
+      let sub = '';
+      if(x.d!=null && x.d!==common[c] && !(common[c]==null && x.d===0)) sub = `<span class="odd ${x.d>0?'up':(x.d<0?'down':'flat')}">${dTxt(x.d)}</span>`;
+      return `<td class="${c===0?'latest':''}${sub?' oddc':''}">${val}${sub}</td>`;
+    }).join('');
+    return `<tr><td class="nm">${r.name}</td>${tds}</tr>`;
+  }).join('');
+  return `<div class="tblWrap"><table class="ttable gt">
+    <tr><th class="nm">品名</th>${head}</tr>
+    ${body}
+  </table></div>
+  <div class="meta" style="margin-top:6px;">日付の下の ▲▼ は、その日にほとんどの品目が動いた額です。それと違う動きをした品目だけ、マスに黄色で差を出しています。</div>`;
 }
 
 /* ===== 一覧 ===== */
@@ -1688,29 +1762,21 @@ function renderAutoTable(id, box, items){
   const dates = allDates.slice(0, showN);
   const moreN = allDates.length - dates.length;
   const thisY = String(new Date().getFullYear());
-  const body = items.map(it=>{
+  const rows = items.map(it=>{
     const idxOf = {};
     it.series.forEach((r,i)=>{ idxOf[r[0]] = i; });
-    const tds = dates.map((dk,di)=>{
+    const cells = dates.map(dk=>{
       const i = idxOf[dk];
-      if(i===undefined) return `<td class="${di===0?'latest':''}"></td>`;
+      if(i===undefined) return null;
       const v = it.series[i][1];
-      let sub = '';
-      if(i>0){
-        const d = round2(v - it.series[i-1][1]);
-        if(d>0) sub = `<span class="cup">▲+${fmtNum(d)}</span>`;
-        else if(d<0) sub = `<span class="cdown">▼${fmtNum(d)}</span>`;
-      }
-      return `<td class="${di===0?'latest':''}">${fmtNum(v)}${sub}</td>`;
-    }).join('');
-    return `<tr><td class="nm">${esc(it.n)}<span class="em">円/${esc(it.u)}</span></td>${tds}</tr>`;
-  }).join('');
-  box.innerHTML = `<div class="tblWrap"><table class="ttable">
-    <tr><th class="nm">品名</th>${dates.map(dk=>`<th>${dk.slice(0,4)===thisY?'':dk.slice(2,4)+'年'}${dk.slice(5).replace('-','/').replace(/^0|\/0/g,m=>m.replace('0',''))}</th>`).join('')}</tr>
-    ${body}
-  </table></div>
-  ${moreN>0 ? `<button class="tblMoreBtn" onclick="tblMore('souba','${id}',10)">◀ さらに前の${Math.min(10, moreN)}回分も表示(あと${moreN}回分)</button>` : ''}
-  <div class="meta" style="margin-top:6px;">💡 品名や日付をしぼって見たいときは「🔎過去」ボタンが便利です</div>`;
+      return {v, d: i>0 ? round2(v - it.series[i-1][1]) : null};
+    });
+    return {name:`${esc(it.n)}<span class="em">円/${esc(it.u)}</span>`, cells};
+  });
+  const labels = dates.map(dk=>`${dk.slice(0,4)===thisY?'':dk.slice(2,4)+'年'}${dk.slice(5).replace('-','/').replace(/^0|\/0/g,m=>m.replace('0',''))}`);
+  box.innerHTML = groupedTableHtml(rows, labels)
+    + (moreN>0 ? `<button class="tblMoreBtn" onclick="tblMore('souba','${id}',10)">◀ さらに前の${Math.min(10, moreN)}回分も表示(あと${moreN}回分)</button>` : '')
+    + `<div class="meta" style="margin-top:6px;">💡 品名や日付をしぼって見たいときは「🔎過去」ボタンが便利です</div>`;
 }
 
 function showAutoHistory(id, key){
@@ -4702,6 +4768,7 @@ function pastSetRange(m, quiet){
   if(!quiet) runPast();
 }
 function renderPastQuick(){
+  if(!document.getElementById('pastQuick')) return;   // 版12/8-5: 期間ボタンはなくした
   document.getElementById('pastQuick').innerHTML = PAST_RANGES.map(([t,m])=>`<button class="${PAST.range===m?'act':''}" onclick="pastSetRange(${m})">${t}</button>`).join('');
 }
 function pastQueued(){ clearTimeout(PAST.timer); PAST.timer = setTimeout(runPast, 400); }
