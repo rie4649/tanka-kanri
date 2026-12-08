@@ -257,6 +257,37 @@
   #toast.err { white-space:normal; background:#7f1d1d; z-index:1000; }
   .empty { text-align:center; color:#8a9b8f; padding:30px 0; font-size:14px; line-height:1.8; }
 
+  /* 🔎 過去単価検索 (版12/8-1) */
+  @media (max-width:440px){ .toolRow .toolBtn{ padding:0 8px; font-size:13px; } .toolRow .inputBtn{ padding:0 11px; } }
+  .toolBtn.pastBtn { padding:0 10px; color:#7c2d12; border-color:#fdba74; background:#fff7ed; }
+  .pastFilters { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; }
+  .pastFilters select, .pastFilters input { width:100%; padding:10px; font-size:15px; border:1.5px solid #cfdcd2; border-radius:8px; background:#fff; min-width:0; }
+  .pastFilters .full { grid-column:1 / -1; }
+  .pastModes { display:flex; gap:6px; margin-bottom:8px; }
+  .pastModes button { flex:1; padding:10px 0; font-size:14px; font-weight:bold; border-radius:10px; border:1.5px solid #fdba74; background:#fff; color:#9a3412; }
+  .pastModes button.act { background:#c2410c; border-color:#c2410c; color:#fff; }
+  .pastDates { display:flex; gap:6px; align-items:center; background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; padding:8px; margin-bottom:6px; flex-wrap:wrap; }
+  .pastDates input { flex:1; min-width:130px; padding:9px; font-size:15px; border:1.5px solid #fdba74; border-radius:8px; background:#fff; font-weight:bold; }
+  .pastDates span { font-size:13px; font-weight:bold; color:#9a3412; }
+  .pastQuick { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+  .pastQuick button { padding:6px 10px; font-size:12px; font-weight:bold; border-radius:16px; border:1px solid #fdba74; background:#fff; color:#9a3412; }
+  .pastGrp { font-size:13px; font-weight:bold; color:#fff; background:#166534; border-radius:8px; padding:6px 10px; margin:12px 0 6px; }
+  .pastGrp.auto { background:#0369a1; }
+  .pastItem { background:#fff; border:1px solid #e3ede5; border-radius:10px; margin-bottom:6px; }
+  .pastItem > summary { list-style:none; display:flex; align-items:center; gap:8px; padding:10px; cursor:pointer; }
+  .pastItem > summary::-webkit-details-marker { display:none; }
+  .pastItem .pn { flex:1; min-width:0; font-weight:bold; font-size:15px; line-height:1.35; word-break:break-all; }
+  .pastItem .pn small { display:block; font-weight:normal; font-size:12px; color:#6b7f70; }
+  .pastItem .pp { text-align:right; white-space:nowrap; font-weight:bold; font-size:19px; color:#14532d; }
+  .pastItem .pp small { display:block; font-size:11px; font-weight:normal; color:#6b7f70; }
+  .pastItem .pp .na { font-size:14px; color:#9ca3af; }
+  .pastItem svg { flex:0 0 auto; }
+  .pastRecs { padding:0 10px 8px; }
+  .pastRecs .histRow { padding:7px 4px; }
+  .pastStat { font-size:12px; color:#374151; padding:0 10px 6px; }
+  .pastMore { font-size:12px; color:#6b7f70; text-align:center; padding:6px; }
+  .tblMoreBtn { display:block; width:100%; margin-top:8px; padding:10px; font-size:13px; font-weight:bold; border-radius:10px; border:1.5px dashed #b9ccbc; background:#fff; color:#3c5543; }
+
   #printArea { display:none; }
   @media print {
     body > *:not(#printArea) { display:none !important; }
@@ -277,7 +308,7 @@
 <div id="lock">
   <div class="lockCard" id="lockCard">
     <div class="lockLogo">💹</div>
-    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 11/24-1</small></h1>
+    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/8-2</small></h1>
     <div class="lockSub">SEKINE PRICE BOARD</div>
     <div id="lockMsg">⚠️ パスワードを3回間違えるとロックがかかります</div>
     <input id="pw" type="password" placeholder="パスワード" onkeydown="if(event.key==='Enter')unlock()">
@@ -330,6 +361,7 @@
     <input class="searchBox" id="soubaSearch" placeholder="🔍 品名で検索" oninput="renderList('souba')">
     <button class="inputBtn" onclick="openInput('souba')">✏️ 入力</button>
     <button class="toolBtn" id="tblBtnS" onclick="toggleTable('souba')">📋 表</button>
+    <button class="toolBtn pastBtn" onclick="openPast('souba')" title="過去単価を調べる">🔎過去</button>
     <button class="toolBtn" onclick="printView('souba')">🖨️</button>
   </div>
   <div class="meta" id="soubaMeta"></div>
@@ -344,6 +376,7 @@
     <input class="searchBox" id="clientSearch" placeholder="🔍 品名で検索" oninput="renderList('client')">
     <button class="inputBtn" onclick="openInput('client')">✏️ 入力</button>
     <button class="toolBtn" id="tblBtnC" onclick="toggleTable('client')">📋 表</button>
+    <button class="toolBtn pastBtn" onclick="openPast('client')" title="過去単価を調べる">🔎過去</button>
     <button class="toolBtn" onclick="printView('client')">🖨️</button>
   </div>
   <div class="meta" id="clientMeta"></div>
@@ -363,6 +396,7 @@
       <input class="searchBox" id="disposalSearch" placeholder="🔍 品名で検索" oninput="renderList('disposal')">
       <button class="inputBtn" onclick="openInput('disposal')">✏️ 入力</button>
       <button class="toolBtn" id="tblBtnD" onclick="toggleTable('disposal')">📋 表</button>
+    <button class="toolBtn pastBtn" onclick="openPast('disposal')" title="過去単価を調べる">🔎過去</button>
       <button class="toolBtn" onclick="printView('disposal')">🖨️</button>
     </div>
     <div class="meta" id="disposalMeta"></div>
@@ -398,6 +432,7 @@
     <input class="searchBox" id="equipSearch" placeholder="🔍 品名で検索" oninput="renderList('equip')">
     <button class="inputBtn" onclick="openInput('equip')">✏️ 入力</button>
     <button class="toolBtn" id="tblBtnQ" onclick="toggleTable('equip')">📋 表</button>
+    <button class="toolBtn pastBtn" onclick="openPast('equip')" title="過去単価を調べる">🔎過去</button>
     <button class="toolBtn" onclick="printView('equip')">🖨️</button>
   </div>
   <div class="toolRow" style="background:#fff7ed;border:1px solid #fdba74;border-radius:12px;padding:8px 10px;align-items:center;gap:8px;">
@@ -763,6 +798,35 @@
     <button class="primaryBtn" style="background:#0e7490;" onclick="saveLinkBackfill()">📥 保存して過去履歴もまとめて反映</button>
     <button class="dangerBtn" id="linkRemoveBtn" onclick="removeLink()">連動を解除</button>
     <button class="closeBtn" onclick="closeLink()">閉じる</button>
+  </div>
+</div>
+
+<!-- 🔎 過去単価を調べる (版12/8-1) -->
+<div class="overlay" id="pastOverlay" onclick="if(event.target===this)closePast()">
+  <div class="sheet">
+    <h3>🔎 過去単価を調べる</h3>
+    <div class="pastFilters">
+      <input class="full" id="pastQ" placeholder="品名(一部でOK・空欄=全部) 例: 銅建値" oninput="pastQueued()">
+      <select id="pastScope" onchange="pastScopeChanged()">
+        <option value="souba">📈 相場</option>
+        <option value="client">🏢 取引先</option>
+        <option value="disposal">🏭 処分先</option>
+        <option value="equip">🔧 機材</option>
+        <option value="all">ぜんぶ</option>
+      </select>
+      <select id="pastComp" onchange="runPast()"></select>
+    </div>
+    <div class="pastModes">
+      <button id="pastModeDate" class="act" onclick="setPastMode('date')">📅 この日の単価</button>
+      <button id="pastModeRange" onclick="setPastMode('range')">📈 期間の動き</button>
+    </div>
+    <div class="pastDates" id="pastDateRow"><span>この日</span><input type="date" id="pastDate" onchange="runPast()"></div>
+    <div class="pastDates" id="pastRangeRow" style="display:none"><input type="date" id="pastFrom" onchange="runPast()"><span>〜</span><input type="date" id="pastTo" onchange="runPast()"></div>
+    <div class="pastQuick" id="pastQuick"></div>
+    <div class="meta" id="pastMeta"></div>
+    <div id="pastList"></div>
+    <button class="toolBtn" style="width:100%;padding:10px;margin-top:8px" onclick="pastCSV()">📥 この結果をCSVで保存</button>
+    <button class="closeBtn" onclick="closePast()">閉じる</button>
   </div>
 </div>
 
@@ -1290,10 +1354,13 @@ async function buildTable(kind, target){
   if(S.tableCache[cacheKey]) return S.tableCache[cacheKey];
   const rows = await getHist(kind, target.id);
   const keyOf = ts => dateKeyOf(ts, freq);
+  // 版12/8-1: 今年以外は年も出す(さらに前の列を出したときに年がわかるように)
   const labelOf = ts => {
-    if(freq==='monthly') return fmtM(ts);
-    if(freq==='half'){ const d=new Date(ts); return `${d.getMonth()+1}月${d.getDate()<=15?'前半':'後半'}`; }
-    return fmtMD(ts);
+    const d=new Date(ts);
+    const yy = d.getFullYear()===new Date().getFullYear() ? '' : `${String(d.getFullYear()).slice(2)}年`;
+    if(freq==='monthly') return yy+fmtM(ts);
+    if(freq==='half'){ return `${yy}${d.getMonth()+1}月${d.getDate()<=15?'前半':'後半'}`; }
+    return yy ? `${yy}${fmtMD(ts)}` : fmtMD(ts);
   };
   const map = {};
   const keyTs = {};
@@ -1303,8 +1370,10 @@ async function buildTable(kind, target){
     if(!map[r.item][dk] || r.ts > map[r.item][dk].ts) map[r.item][dk] = {ts:r.ts, price:r.newPrice, docId:r.docId};
     if(!keyTs[dk] || r.ts > keyTs[dk]) keyTs[dk] = r.ts;
   });
-  const keys = Object.keys(keyTs).sort((a,b)=>keyTs[b]-keyTs[a]).slice(0, freq==='adhoc'?10:12);
-  const result = {map, keys, keyTs, labelOf};
+  // 版12/8-1: 全部の日付を持っておき、表示するときに列数をしぼる(「さらに前」で増やせる)
+  const allKeys = Object.keys(keyTs).sort((a,b)=>keyTs[b]-keyTs[a]);
+  const keys = allKeys.slice(0, freq==='adhoc'?10:12);
+  const result = {map, keys, allKeys, keyTs, labelOf};
   S.tableCache[cacheKey] = result;
   return result;
 }
@@ -1313,7 +1382,11 @@ async function renderTable(kind, target, box){
   let tb;
   try{ tb = await buildTable(kind, target); }
   catch(e){ console.error(e); box.innerHTML = '<div class="empty">履歴を読み込めませんでした</div>'; return; }
-  const {map, keys, keyTs, labelOf} = tb;
+  const {map, allKeys, keyTs, labelOf} = tb;
+  const baseN = freqOf(kind, target)==='adhoc' ? 10 : 12;
+  const showN = Math.max(baseN, (S.tblN && S.tblN[kind+'_'+target.id]) || 0);
+  const keys = (allKeys || tb.keys).slice(0, showN);
+  const moreN = (allKeys || tb.keys).length - keys.length;
   if(!keys.length){ box.innerHTML = '<div class="empty">まだ記録がありません。<br>「✏️入力」から単価を入れて保存すると、<br>ここに表ができていきます</div>'; return; }
   const q = document.getElementById(kind+'Search').value.trim();
   let body = '';
@@ -1344,7 +1417,15 @@ async function renderTable(kind, target, box){
   box.innerHTML = `<div class="tblWrap"><table class="ttable">
     <tr><th class="nm">品名</th>${keys.map(dk=>`<th>${labelOf(keyTs[dk])}</th>`).join('')}</tr>
     ${body}
-  </table></div>`;
+  </table></div>
+  ${moreN>0 ? `<button class="tblMoreBtn" onclick="tblMore('${kind}','${target.id}',${baseN})">◀ さらに前の${Math.min(baseN, moreN)}回分も表示(あと${moreN}回分)</button>` : ''}
+  <div class="meta" style="margin-top:6px;">💡 品名や日付をしぼって見たいときは「🔎過去」ボタンが便利です</div>`;
+}
+function tblMore(kind, tid, step){
+  S.tblN = S.tblN || {};
+  const k = kind+'_'+tid;
+  S.tblN[k] = Math.max(step, S.tblN[k]||0) + step;
+  renderList(kind);
 }
 
 /* ===== 一覧 ===== */
@@ -1405,7 +1486,7 @@ function renderList(kind){
 // souba-status.json に毎回の確認時刻と成功/失敗が入ります(最終確認・取得失敗の表示用)。
 // ここは閲覧専用: Firestoreは使わず、入力・訂正もありません。
 const AUTO_SRC = {
-  shouei:     { name:'鐘栄商店', file:'./souba-shouei.json', link:'http://www.shouei-shouten.com/14537897277554', httpWarn:true },
+  shouei:     { name:'鐘栄商店', file:'./souba-shouei.json', archive:'./souba-shouei-archive.json', link:'http://www.shouei-shouten.com/14537897277554', httpWarn:true },
   tokyotetsu: { name:'東京製鐵', file:'./souba-tokyotetsu.json', link:'https://www.tokyosteel.co.jp/scrapprice/' }
 };
 const AUTO_DATA = {};
@@ -1418,6 +1499,7 @@ async function loadAutoAll(){
       const res = await fetch(AUTO_SRC[id].file + '?t=' + Date.now(), {cache:'no-store'});
       if(!res.ok) throw new Error('HTTP '+res.status);
       AUTO_DATA[id] = await res.json();
+      if(AUTO_SRC[id].archive) await mergeAutoArchive(id);
     }catch(e){ console.error(AUTO_SRC[id].file+' 読み込み失敗', e); AUTO_DATA[id] = null; }
     AUTO_LOADED[id] = true;
   }), (async()=>{
@@ -1428,6 +1510,26 @@ async function loadAutoAll(){
   })());
   renderChips('souba'); // Firestoreが読めない時でも自動取得分は見られるように
   if(S.tab==='souba' && AUTO_SRC[S.souba.currentId]) renderList('souba');
+}
+
+/* 版12/8-1: サイトに載っていない古い分(Excel「単価表.xlsx」の銅建値・真鍮単価シート)を前につなげる
+   souba-shouei-archive.json は自動取得では書き換えないファイル。
+   サイトの一番古い日付より前の分だけを足す(重なる期間はサイトの値を使う) */
+async function mergeAutoArchive(id){
+  try{
+    const res = await fetch(AUTO_SRC[id].archive + '?v=1208');
+    if(!res.ok) return;
+    const ar = await res.json();
+    const j = AUTO_DATA[id];
+    Object.entries(ar.items||{}).forEach(([key, a])=>{
+      const it = j.items && j.items[key];
+      if(!it || !(it.series||[]).length) return;
+      const first = it.series[0][0];
+      const older = (a.series||[]).filter(r=>r[0] < first);
+      if(older.length){ it.series = older.concat(it.series); it.archiveUntil = older[older.length-1][0]; }
+    });
+    j.archiveNote = ar.note || '';
+  }catch(e){ console.warn('過去分(Excel)を読めません', e); }
 }
 
 // 「最終確認」「取得失敗」の表示
@@ -1586,7 +1688,11 @@ function renderAuto(id, box, meta){
 }
 
 function renderAutoTable(id, box, items){
-  const dates = [...new Set(items.flatMap(it=>it.series.map(r=>r[0])))].sort().reverse().slice(0,10);
+  const allDates = [...new Set(items.flatMap(it=>it.series.map(r=>r[0])))].sort().reverse();
+  const showN = Math.max(10, (S.tblN && S.tblN['souba_'+id]) || 0);
+  const dates = allDates.slice(0, showN);
+  const moreN = allDates.length - dates.length;
+  const thisY = String(new Date().getFullYear());
   const body = items.map(it=>{
     const idxOf = {};
     it.series.forEach((r,i)=>{ idxOf[r[0]] = i; });
@@ -1605,9 +1711,11 @@ function renderAutoTable(id, box, items){
     return `<tr><td class="nm">${esc(it.n)}<span class="em">円/${esc(it.u)}</span></td>${tds}</tr>`;
   }).join('');
   box.innerHTML = `<div class="tblWrap"><table class="ttable">
-    <tr><th class="nm">品名</th>${dates.map(dk=>`<th>${dk.slice(5).replace('-','/').replace(/^0|\/0/g,m=>m.replace('0',''))}</th>`).join('')}</tr>
+    <tr><th class="nm">品名</th>${dates.map(dk=>`<th>${dk.slice(0,4)===thisY?'':dk.slice(2,4)+'年'}${dk.slice(5).replace('-','/').replace(/^0|\/0/g,m=>m.replace('0',''))}</th>`).join('')}</tr>
     ${body}
-  </table></div>`;
+  </table></div>
+  ${moreN>0 ? `<button class="tblMoreBtn" onclick="tblMore('souba','${id}',10)">◀ さらに前の${Math.min(10, moreN)}回分も表示(あと${moreN}回分)</button>` : ''}
+  <div class="meta" style="margin-top:6px;">💡 品名や日付をしぼって見たいときは「🔎過去」ボタンが便利です</div>`;
 }
 
 function showAutoHistory(id, key){
@@ -1621,6 +1729,8 @@ function showAutoHistory(id, key){
   document.getElementById('histSub').innerHTML = `現在 <span style="font-size:20px">${fmtNum(last[1])}円/${esc(it.u)}</span> ${dfTxt}<br><span style="font-size:12px;color:#0e7490;">🌐 ${esc(AUTO_SRC[id].name)}のサイトから自動取得(訂正・削除はありません)</span>`;
   document.getElementById('histNote').style.display = 'none';
   const desc = [...s].reverse();
+  const aj = AUTO_DATA[id] && AUTO_DATA[id].items ? AUTO_DATA[id].items[key==='copper'?'copper':'brass'] : null;
+  const arcUntil = (id==='shouei' && aj) ? aj.archiveUntil : null;
   document.getElementById('histList').innerHTML = desc.slice(0,60).map((r,i)=>{
     const pv = desc[i+1];
     const noCmp = !pv || pv[1]===r[1];
@@ -1629,7 +1739,7 @@ function showAutoHistory(id, key){
     const dd = noCmp ? '' : ` (${r[1]>pv[1]?'+':''}${fmtNum(round2(r[1]-pv[1]))})`;
     return `<div class="histRow">
       <span class="d">${shoueiDate(r[0])}</span>
-      <span class="hv"><span class="autoTag">🌐自動</span><span class="${dir}">${fmtNum(r[1])}円 ${arrow}${dd}</span></span>
+      <span class="hv">${(arcUntil && r[0]<=arcUntil)?'<span class="autoTag" style="color:#92400e">📄Excel</span>':'<span class="autoTag">🌐自動</span>'}<span class="${dir}">${fmtNum(r[1])}円 ${arrow}${dd}</span></span>
     </div>`;
   }).join('');
   document.getElementById('histChart').style.display='none';
@@ -4551,6 +4661,223 @@ async function doRestore(bk){
     saveErr(e,'復元が途中で止まりました');
     alert('⚠️ 復元が途中で止まりました。\nもう一度同じファイルで「バックアップから復元」をすると、最初からやり直せます。');
   }
+}
+
+/* ================================================================
+   🔎 過去単価を調べる(版12/8-1)
+   品名・会社をしぼって「この日の単価」か「期間の動き」を縦に見られるようにしたもの。
+   履歴は会社ごとに1〜2件読むだけ(一度読んだら再読込まで端末の中のものを使う)。
+   ================================================================ */
+const PAST = { mode:'date', seq:0, timer:null, csv:[] };
+const PAST_KINDS = ['souba','client','disposal','equip'];
+function pastNorm(s){ return String(s||'').normalize('NFKC').toLowerCase().replace(/[\s　]/g,''); }
+function dstr(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function pastVal(id){ return document.getElementById(id).value; }
+function openPast(kind){
+  document.getElementById('pastScope').value = kind;
+  const sb = document.getElementById(kind+'Search');
+  document.getElementById('pastQ').value = sb ? sb.value.trim() : '';
+  const today = todayStr();
+  if(!pastVal('pastDate')) document.getElementById('pastDate').value = today;
+  if(!pastVal('pastTo')) document.getElementById('pastTo').value = today;
+  if(!pastVal('pastFrom')){ const d=new Date(); d.setMonth(d.getMonth()-3); document.getElementById('pastFrom').value = dstr(d); }
+  fillPastComps();
+  renderPastQuick();
+  document.getElementById('pastOverlay').classList.add('show');
+  runPast();
+}
+function closePast(){ document.getElementById('pastOverlay').classList.remove('show'); }
+function pastScopeChanged(){ fillPastComps(); runPast(); }
+function fillPastComps(){
+  const scope = pastVal('pastScope');
+  const kinds = scope==='all' ? PAST_KINDS : [scope];
+  let html = '<option value="">すべての会社</option>';
+  kinds.forEach(kind=>{
+    let opts = S[kind].list.map(c=>`<option value="${kind}:${c.id}">${esc(c.name)}</option>`).join('');
+    if(kind==='souba') opts += Object.keys(AUTO_SRC).map(aid=>`<option value="auto:${aid}">🌐 ${esc(AUTO_SRC[aid].name)}</option>`).join('');
+    html += scope==='all' ? `<optgroup label="${KIND_LABEL[kind]}">${opts}</optgroup>` : opts;
+  });
+  document.getElementById('pastComp').innerHTML = html;
+}
+function setPastMode(m){
+  PAST.mode = m;
+  document.getElementById('pastModeDate').classList.toggle('act', m==='date');
+  document.getElementById('pastModeRange').classList.toggle('act', m==='range');
+  document.getElementById('pastDateRow').style.display = m==='date' ? '' : 'none';
+  document.getElementById('pastRangeRow').style.display = m==='range' ? '' : 'none';
+  renderPastQuick();
+  runPast();
+}
+function pastAgo(months){ const d=new Date(); d.setMonth(d.getMonth()-months); return dstr(d); }
+function renderPastQuick(){
+  const box = document.getElementById('pastQuick');
+  if(PAST.mode==='date'){
+    const b = [['今日',0],['1か月前',1],['3か月前',3],['半年前',6],['1年前',12],['2年前',24]];
+    box.innerHTML = b.map(([t,m])=>`<button onclick="document.getElementById('pastDate').value='${pastAgo(m)}';runPast()">${t}</button>`).join('');
+  }else{
+    const b = [['1か月',1],['3か月',3],['半年',6],['1年',12],['2年',24],['全部',600]];
+    box.innerHTML = b.map(([t,m])=>`<button onclick="document.getElementById('pastFrom').value='${pastAgo(m)}';document.getElementById('pastTo').value='${todayStr()}';runPast()">${t}</button>`).join('');
+  }
+}
+function pastQueued(){ clearTimeout(PAST.timer); PAST.timer = setTimeout(runPast, 350); }
+
+// 調べる対象を集める → [{kind, auto, name, items:[{n, u, pts:[{ts,p}](古い順・値が変わった所だけ)}]}]
+async function pastSources(){
+  const scope = pastVal('pastScope'), comp = pastVal('pastComp');
+  const kinds = scope==='all' ? PAST_KINDS : [scope];
+  const jobs = [];
+  for(const kind of kinds){
+    for(const c of S[kind].list){
+      if(comp && comp!==`${kind}:${c.id}`) continue;
+      jobs.push((async()=>{
+        let hist = [];
+        try{ hist = await getHist(kind, c.id); }catch(e){ console.warn('履歴を読めません', c.name, e); }
+        const by = {};
+        hist.forEach(r=>{ (by[r.item]=by[r.item]||[]).push(r); });
+        const items = (c.items||[]).map(it=>{
+          const key = hk(it);
+          const pts = (by[key]||[]).map(r=>({ts:Number(r.ts), p:(r.newPrice==null?null:Number(r.newPrice))}));
+          // 履歴に無い「今の単価」も候補に入れる(機材の「この日の単価」と同じ考え方)
+          if(it.t && !pts.some(x=>dstr(new Date(x.ts))===dstr(new Date(Number(it.t))))) pts.push({ts:Number(it.t), p:(it.none||it.p==null)?null:Number(it.p)});
+          return {n:key, u:it.u||'', pts:pastCompress(pts)};
+        });
+        return {kind, auto:false, name:c.name, items};
+      })());
+    }
+    if(kind==='souba'){
+      Object.keys(AUTO_SRC).forEach(aid=>{
+        if(comp && comp!=='auto:'+aid) return;
+        const items = autoItems(aid).map(it=>({n:it.n, u:it.u||'', pts:pastCompress(it.series.map(r=>({ts:autoTs(r[0]), p:Number(r[1])})))}));
+        jobs.push(Promise.resolve({kind, auto:true, name:AUTO_SRC[aid].name, items}));
+      });
+    }
+  }
+  return Promise.all(jobs);
+}
+// 日付順に並べて、前と同じ値の記録(変動なし)はまとめる
+function pastCompress(pts){
+  const s = [...pts].sort((a,b)=>a.ts-b.ts);
+  const out = [];
+  s.forEach(x=>{ if(!out.length || out[out.length-1].p !== x.p) out.push(x); });
+  return out;
+}
+function pastSpark(vals){
+  vals = vals.filter(v=>v!=null);
+  if(vals.length<2) return '';
+  const W=86, H=30, min=Math.min(...vals), max=Math.max(...vals);
+  const x=i=> 2 + (W-4)*i/(vals.length-1);
+  const y=v=> max===min ? H/2 : (H-3) - (H-6)*(v-min)/(max-min);
+  let d = `M${x(0).toFixed(1)},${y(vals[0]).toFixed(1)}`;
+  for(let i=1;i<vals.length;i++) d += ` H${x(i).toFixed(1)} V${y(vals[i]).toFixed(1)}`;
+  const up = vals[vals.length-1] >= vals[0];
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><path d="${d}" fill="none" stroke="${up?'#c0392b':'#1d4ed8'}" stroke-width="2"/></svg>`;
+}
+function pastDiffHtml(a, b){
+  if(a==null || b==null || a===b) return '';
+  const d = round2(b-a);
+  return d>0 ? `<span class="up">▲+${fmtNum(d)}</span>` : `<span class="down">▼${fmtNum(d)}</span>`;
+}
+function pastRecRows(recs, base){
+  // recs: 新しい順 / base: いちばん古い記録の、ひとつ前の値(差を出すため)
+  return recs.map((r,i)=>{
+    const pv = recs[i+1] || base;
+    const val = r.p==null ? 'なし' : `${fmtNum(r.p)}円`;
+    return `<div class="histRow"><span class="d">${fmtDate(r.ts)}</span><span class="hv">${val} ${pv?pastDiffHtml(pv.p, r.p):''}</span></div>`;
+  }).join('');
+}
+async function runPast(){
+  const seq = ++PAST.seq;
+  const list = document.getElementById('pastList');
+  const meta = document.getElementById('pastMeta');
+  list.innerHTML = '<div class="empty">読み込み中…</div>';
+  meta.textContent = '';
+  let groups;
+  try{ groups = await pastSources(); }
+  catch(e){ console.error(e); list.innerHTML = '<div class="empty">履歴を読み込めませんでした</div>'; return; }
+  if(seq !== PAST.seq) return;   // 入力中に次の検索が始まった
+  const toks = pastVal('pastQ').split(/[\s　]+/).filter(Boolean).map(pastNorm);
+  const hit = n => { const t = pastNorm(n); return toks.every(k=>t.includes(k)); };
+  const scopeAll = pastVal('pastScope')==='all';
+  const csv = [];
+  let html = '', nItems = 0, nComp = 0, cut = 0;
+  const LIMIT = 150;
+  if(PAST.mode==='date'){
+    const dv = pastVal('pastDate') || todayStr();
+    const endTs = new Date(dv+'T23:59:59').getTime();
+    csv.push(['区分','会社','品名',`${dv.replace(/-/g,'/')}時点の単価`,'いつからの値段か','今の単価','単位']);
+    groups.forEach(g=>{
+      let body = '';
+      g.items.forEach(it=>{
+        if(!hit(it.n)) return;
+        if(nItems >= LIMIT){ cut++; return; }
+        const upto = it.pts.filter(x=>x.ts<=endTs);
+        const eff = upto[upto.length-1];
+        const now = it.pts[it.pts.length-1];
+        if(!eff && !now) return;
+        nItems++;
+        const u = it.u ? `/${esc(it.u)}` : '';
+        const right = eff
+          ? (eff.p==null ? `<span class="na">なし</span><small>${fmtDate(eff.ts)}から</small>` : `${fmtNum(eff.p)}<span class="yen" style="font-size:11px;font-weight:normal;color:#6b7f70">円${u}</span><small>${fmtDate(eff.ts)}から</small>`)
+          : `<span class="na">記録なし</span><small>この日より前の記録なし</small>`;
+        const nowTxt = (now && eff && now!==eff) ? `今は ${now.p==null?'なし':fmtNum(now.p)+'円'}(${fmtDate(now.ts)}から) ${pastDiffHtml(eff.p, now.p)}` : (eff ? '今も同じ値段です' : `最初の記録は ${fmtDate(it.pts[0].ts)}`);
+        body += `<details class="pastItem"><summary><div class="pn">${esc(it.n)}<small>${nowTxt}</small></div><div class="pp">${right}</div></summary>
+          <div class="pastRecs">${pastRecRows([...upto].reverse().slice(0,12)) || '<div class="pastMore">この日より前の記録はありません</div>'}${upto.length>12?`<div class="pastMore">ほか ${upto.length-12}件(期間の動きで見られます)</div>`:''}</div></details>`;
+        csv.push([KIND_LABEL[g.kind], g.name, it.n, eff?(eff.p==null?'なし':eff.p):'記録なし', eff?fmtDate(eff.ts):'', now?(now.p==null?'なし':now.p):'', it.u||'']);
+      });
+      if(body){ nComp++; html += `<div class="pastGrp ${g.auto?'auto':''}">${scopeAll?KIND_LABEL[g.kind]+'｜':''}${g.auto?'🌐 ':''}${esc(g.name)}</div>${body}`; }
+    });
+    meta.innerHTML = nItems ? `📅 <b>${jdate(endTs)}</b> 時点 ・ ${nComp}社 ${nItems}品目(タップでその日までの動き)` : '';
+  }else{
+    let fv = pastVal('pastFrom'), tv = pastVal('pastTo') || todayStr();
+    if(fv && fv > tv){ const t=fv; fv=tv; tv=t; }
+    const fromTs = fv ? new Date(fv+'T00:00:00').getTime() : 0;
+    const toTs = new Date(tv+'T23:59:59').getTime();
+    csv.push(['区分','会社','品名','日付','単価','前回との差','単位']);
+    let shown = [];
+    groups.forEach(g=>{
+      g.items.forEach(it=>{
+        if(!hit(it.n)) return;
+        const before = it.pts.filter(x=>x.ts<fromTs);
+        const start = before[before.length-1];
+        const inR = it.pts.filter(x=>x.ts>=fromTs && x.ts<=toTs);
+        if(!start && !inR.length) return;
+        shown.push({g, it, start, inR});
+      });
+    });
+    const openAll = shown.length <= 3;
+    let curG = null, body = '';
+    const flush = ()=>{ if(curG && body){ nComp++; html += `<div class="pastGrp ${curG.auto?'auto':''}">${scopeAll?KIND_LABEL[curG.kind]+'｜':''}${curG.auto?'🌐 ':''}${esc(curG.name)}</div>${body}`; } body=''; };
+    shown.forEach(({g, it, start, inR})=>{
+      if(nItems >= LIMIT){ cut++; return; }
+      if(g!==curG){ flush(); curG = g; }
+      nItems++;
+      const seq2 = (start?[start]:[]).concat(inR);
+      const sv = seq2[0].p, ev = seq2[seq2.length-1].p;
+      const nums = seq2.map(x=>x.p).filter(v=>v!=null);
+      const hi = nums.length ? Math.max(...nums) : null, lo = nums.length ? Math.min(...nums) : null;
+      const u = it.u ? `/${esc(it.u)}` : '';
+      const right = ev==null ? `<span class="na">なし</span>` : `${fmtNum(ev)}<span class="yen" style="font-size:11px;font-weight:normal;color:#6b7f70">円${u}</span>`;
+      const sub = `${sv==null?'なし':fmtNum(sv)} → ${ev==null?'なし':fmtNum(ev)} ${pastDiffHtml(sv, ev)}`;
+      body += `<details class="pastItem" ${openAll?'open':''}><summary><div class="pn">${esc(it.n)}<small>${sub}</small></div>${pastSpark(seq2.map(x=>x.p))}<div class="pp">${right}<small>${inR.length}回 変わった</small></div></summary>
+        <div class="pastStat">${hi!=null?`期間の最高 <b>${fmtNum(hi)}円</b> ・ 最安 <b>${fmtNum(lo)}円</b>`:''}${start?` ・ 期間の始めは ${start.p==null?'なし':fmtNum(start.p)+'円'}(${fmtDate(start.ts)}から)`:''}</div>
+        <div class="pastRecs">${inR.length ? pastRecRows([...inR].reverse(), start) : '<div class="pastMore">この期間は値段が変わっていません</div>'}</div></details>`;
+      // CSV は期間内の変更を古い順に
+      inR.forEach((r,i)=>{ const pv = i ? inR[i-1] : start; csv.push([KIND_LABEL[g.kind], g.name, it.n, fmtDate(r.ts), r.p==null?'なし':r.p, (pv && pv.p!=null && r.p!=null) ? round2(r.p-pv.p) : '', it.u||'']); });
+    });
+    flush();
+    meta.innerHTML = nItems ? `📈 <b>${fv?jdate(fromTs):'最初'}〜${jdate(toTs)}</b> ・ ${nComp}社 ${nItems}品目(タップで変わった日の一覧)` : '';
+  }
+  PAST.csv = csv;
+  if(!html){
+    list.innerHTML = `<div class="empty">見つかりませんでした。<br>品名を短くする(例:「銅」)、会社を「すべて」にする、<br>範囲を「ぜんぶ」にする などを試してください</div>`;
+    return;
+  }
+  if(cut) html += `<div class="pastMore">ほかに ${cut}品目あります。品名か会社でしぼってください</div>`;
+  list.innerHTML = html;
+}
+function pastCSV(){
+  if(!PAST.csv || PAST.csv.length<2){ toast('保存する結果がありません'); return; }
+  downloadCSV(`過去単価_${ymd()}.csv`, PAST.csv);
 }
 
 /* ===== PWA ===== */
