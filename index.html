@@ -305,6 +305,9 @@
   .ttable.gt td .odd.up { color:#c0392b; } .ttable.gt td .odd.down { color:#1d4ed8; } .ttable.gt td .odd.flat { color:#6b7280; }
   .ttable.gt td.oddc { background:#fef9c3; }
   .ttable.gt td .na { color:#9ca3af; font-weight:normal; font-size:13px; }
+  .tblMonths { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px; }   /* 版12/18-2 月で切りかえ */
+  .tblMonths button { border:1.5px solid #b9ccbc; background:#fff; color:#3c5543; border-radius:16px; padding:6px 14px; font-size:13.5px; font-weight:bold; cursor:pointer; font-family:inherit; }
+  .tblMonths button.on { background:#1b5e20; border-color:#1b5e20; color:#fff; }
   .tblMoreBtn { display:block; width:100%; margin-top:8px; padding:10px; font-size:13px; font-weight:bold; border-radius:10px; border:1.5px dashed #b9ccbc; background:#fff; color:#3c5543; }
 
   /* 📥 過去単価の取り込み (版12/8-6) */
@@ -340,7 +343,7 @@
 <div id="lock">
   <div class="lockCard" id="lockCard">
     <div class="lockLogo">💹</div>
-    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/18-1</small></h1>
+    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/18-2</small></h1>
     <div class="lockSub">SEKINE PRICE BOARD</div>
     <div id="lockMsg">⚠️ パスワードを3回間違えるとロックがかかります</div>
     <input id="pw" type="password" placeholder="パスワード" onkeydown="if(event.key==='Enter')unlock()">
@@ -1427,71 +1430,88 @@ async function renderTable(kind, target, box){
   try{ tb = await buildTable(kind, target); }
   catch(e){ console.error(e); box.innerHTML = '<div class="empty">履歴を読み込めませんでした</div>'; return; }
   const {map, allKeys, keyTs, labelOf} = tb;
+  const all = allKeys || tb.keys;   // 新しい順の、全部の日付
   const baseN = freqOf(kind, target)==='adhoc' ? 10 : 12;
   const showN = Math.max(baseN, (S.tblN && S.tblN[kind+'_'+target.id]) || 0);
-  const keys = (allKeys || tb.keys).slice(0, showN);
-  const moreN = (allKeys || tb.keys).length - keys.length;
-  if(!keys.length){ box.innerHTML = '<div class="empty">まだ記録がありません。<br>「✏️入力」から単価を入れて保存すると、<br>ここに表ができていきます</div>'; return; }
+  if(!all.length){ box.innerHTML = '<div class="empty">まだ記録がありません。<br>「✏️入力」から単価を入れて保存すると、<br>ここに表ができていきます</div>'; return; }
+  /* 版12/18-2：月で切りかえる(案1)。「新しい順」はこれまでどおり。月・全部は、古い日付が左、新しい日付が右 */
+  const mk = kind+'_'+target.id;
+  const ym = dk => { const d = new Date(keyTs[dk]); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); };
+  const months = [...new Set(all.map(ym))];
+  let mode = (S.tblM && S.tblM[mk]) || 'new';
+  if(mode!=='new' && mode!=='all' && !months.includes(mode)) mode = 'new';
+  const thisY = new Date().getFullYear();
+  const mLabel = m => { const [y, mo] = m.split('-').map(Number); return (y===thisY ? '' : String(y).slice(2)+'年') + mo + '月'; };
+  const tabs = `<div class="tblMonths">` +
+    `<button class="${mode==='new'?'on':''}" onclick="tblMonth('${kind}','${target.id}','new')">新しい順</button>` +
+    months.map(m=>`<button class="${mode===m?'on':''}" onclick="tblMonth('${kind}','${target.id}','${m}')">${mLabel(m)}</button>`).join('') +
+    `<button class="${mode==='all'?'on':''}" onclick="tblMonth('${kind}','${target.id}','all')">全部</button></div>`;
+  let keys, moreN = 0;
+  if(mode==='new'){ keys = all.slice(0, showN); moreN = all.length - keys.length; }
+  else if(mode==='all') keys = all.slice().reverse();
+  else keys = all.filter(dk=>ym(dk)===mode).reverse();
+  const asc = mode!=='new';
+  // 前回との差は、表に出ていない日付もふくめて、すぐ前の記録とくらべる
+  const prevOf = (key, dk) => { for(let j=all.indexOf(dk)+1; j<all.length; j++){ const pv = map[key]?.[all[j]]; if(pv && pv.price!=null) return pv; } return null; };
+  const latestIdx = asc ? keys.length-1 : 0;
+  const hasAny = key => keys.some(dk=>map[key]?.[dk]);
   const q = document.getElementById(kind+'Search').value.trim();
   if(kind==='souba'){
     // 版12/8-5: 相場は「前回との差」を日付の見出しにまとめる
-    const all = allKeys || tb.keys;
     const rows = [];
     (target.items||[]).forEach(it=>{
       if(!matchQ(it, q)) return;
       const key = hk(it);
+      if(asc && !hasAny(key)) return;
       const cells = keys.map(dk=>{
         const cell = map[key]?.[dk];
         if(!cell) return null;
         let d = null;
-        if(cell.price!=null){
-          for(let j=all.indexOf(dk)+1; j<all.length; j++){
-            const prev = map[key]?.[all[j]];
-            if(prev && prev.price!=null){ d = round2(cell.price - prev.price); break; }
-          }
-        }
+        if(cell.price!=null){ const pv = prevOf(key, dk); if(pv) d = round2(cell.price - pv.price); }
         return {v:cell.price, d};
       });
       const subName = [it.e, it.u?`円/${it.u}`:'', it.c==='trans'?'🚚':''].filter(Boolean).join(' ');
       rows.push({name:`${esc(it.n)}${subName?`<span class="em">${esc(subName)}</span>`:''}`, cells});
     });
-    if(!rows.length){ box.innerHTML = '<div class="empty">該当する品名がありません</div>'; return; }
-    box.innerHTML = groupedTableHtml(rows, keys.map(dk=>labelOf(keyTs[dk])))
+    if(!rows.length){ box.innerHTML = tabs + '<div class="empty">該当する品名がありません</div>'; return; }
+    box.innerHTML = tabs + groupedTableHtml(rows, keys.map(dk=>labelOf(keyTs[dk])), latestIdx)
       + (moreN>0 ? `<button class="tblMoreBtn" onclick="tblMore('${kind}','${target.id}',${baseN})">◀ さらに前の${Math.min(baseN, moreN)}回分も表示(あと${moreN}回分)</button>` : '')
-      + `<div class="meta" style="margin-top:6px;">💡 品名や日付をしぼって見たいときは「🔎過去」ボタンが便利です</div>`;
+      + `<div class="meta" style="margin-top:6px;">💡 上の月のボタンで、その月の単価だけを並べられます</div>`;
     return;
   }
   let body = '';
   (target.items||[]).forEach(it=>{
     if(!matchQ(it, q)) return;
     const key = hk(it);
+    if(asc && !hasAny(key)) return;   // 月で見るときは、その月に記録がある品名だけ
     let tds = '';
     keys.forEach((dk,di)=>{
       const cell = map[key]?.[dk];
       let sub = '';
       if(cell && cell.price!=null){
-        for(let j=di+1; j<keys.length; j++){
-          const prev = map[key]?.[keys[j]];
-          if(prev && prev.price!=null){
-            const d = round2(cell.price - prev.price);
-            if(d>0) sub = `<span class="cup">▲+${fmtNum(d)}</span>`;
-            else if(d<0) sub = `<span class="cdown">▼${fmtNum(d)}</span>`;
-            break;
-          }
-        }
+        const pv = prevOf(key, dk);
+        if(pv){ const d = round2(cell.price - pv.price);
+          if(d>0) sub = `<span class="cup">▲+${fmtNum(d)}</span>`;
+          else if(d<0) sub = `<span class="cdown">▼${fmtNum(d)}</span>`; }
       }
-      tds += `<td class="${di===0?'latest':''}">${cell?(cell.price==null?'なし':fmtNum(cell.price)):''}${sub}</td>`;
+      tds += `<td class="${di===latestIdx?'latest':''}">${cell?(cell.price==null?'なし':fmtNum(cell.price)):''}${sub}</td>`;
     });
     const subName = [it.e, it.u?`円/${it.u}`:'', it.c==='trans'?'🚚':''].filter(Boolean).join(' ');
     body += `<tr><td class="nm">${esc(it.n)}${subName?`<span class="em">${esc(subName)}</span>`:''}</td>${tds}</tr>`;
   });
-  if(!body){ box.innerHTML = '<div class="empty">該当する品名がありません</div>'; return; }
-  box.innerHTML = `<div class="tblWrap"><table class="ttable">
-    <tr><th class="nm">品名</th>${keys.map(dk=>`<th>${labelOf(keyTs[dk])}</th>`).join('')}</tr>
+  if(!body){ box.innerHTML = tabs + '<div class="empty">該当する品名がありません</div>'; return; }
+  box.innerHTML = tabs + `<div class="tblWrap"><table class="ttable">
+    <tr><th class="nm">品名</th>${keys.map((dk,di)=>`<th class="${di===latestIdx?'latest':''}">${labelOf(keyTs[dk])}</th>`).join('')}</tr>
     ${body}
   </table></div>
   ${moreN>0 ? `<button class="tblMoreBtn" onclick="tblMore('${kind}','${target.id}',${baseN})">◀ さらに前の${Math.min(baseN, moreN)}回分も表示(あと${moreN}回分)</button>` : ''}
-  <div class="meta" style="margin-top:6px;">💡 品名や日付をしぼって見たいときは「🔎過去」ボタンが便利です</div>`;
+  <div class="meta" style="margin-top:6px;">💡 上の月のボタンで、その月の単価だけを並べられます</div>`;
+  if(asc){ const w = box.querySelector('.tblWrap'); if(w) w.scrollLeft = w.scrollWidth; }   // 新しい日付(右)が見えるように
+}
+function tblMonth(kind, tid, m){
+  S.tblM = S.tblM || {};
+  S.tblM[kind+'_'+tid] = m;
+  renderList(kind);
 }
 function tblMore(kind, tid, step){
   S.tblN = S.tblN || {};
@@ -1504,7 +1524,8 @@ function tblMore(kind, tid, step){
    rows: [{name, cells:[{v, d}|null]}]  d = 前回との差
    その日に半分以上の品目が同じだけ動いたら、その差を日付の見出しに1回だけ出す。
    マスには単価だけを出し、見出しと違う動きをした品目だけ、マスに差を出す。 */
-function groupedTableHtml(rows, labels){
+function groupedTableHtml(rows, labels, latestIdx){
+  const LI = latestIdx==null ? 0 : latestIdx;
   const common = labels.map((_,c)=>{
     const cnt = {}; let tot = 0;
     rows.forEach(r=>{ const x = r.cells[c]; if(x && x.d!=null){ tot++; cnt[x.d] = (cnt[x.d]||0)+1; } });
@@ -1516,15 +1537,15 @@ function groupedTableHtml(rows, labels){
   const head = labels.map((lb,c)=>{
     const cd = common[c];
     const sub = (cd!=null && cd!==0) ? `<span class="hdf ${cd>0?'up':'down'}">${dTxt(cd)}</span>` : (cd===0 ? `<span class="hdf flat">変わらず</span>` : '');
-    return `<th class="${c===0?'latest':''}">${lb}${sub}</th>`;
+    return `<th class="${c===LI?'latest':''}">${lb}${sub}</th>`;
   }).join('');
   const body = rows.map(r=>{
     const tds = r.cells.map((x,c)=>{
-      if(!x) return `<td class="${c===0?'latest':''}"></td>`;
+      if(!x) return `<td class="${c===LI?'latest':''}"></td>`;
       const val = x.v==null ? '<span class="na">なし</span>' : fmtNum(x.v);
       let sub = '';
       if(x.d!=null && x.d!==common[c] && !(common[c]==null && x.d===0)) sub = `<span class="odd ${x.d>0?'up':(x.d<0?'down':'flat')}">${dTxt(x.d)}</span>`;
-      return `<td class="${c===0?'latest':''}${sub?' oddc':''}">${val}${sub}</td>`;
+      return `<td class="${c===LI?'latest':''}${sub?' oddc':''}">${val}${sub}</td>`;
     }).join('');
     return `<tr><td class="nm">${r.name}</td>${tds}</tr>`;
   }).join('');
