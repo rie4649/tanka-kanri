@@ -340,7 +340,7 @@
 <div id="lock">
   <div class="lockCard" id="lockCard">
     <div class="lockLogo">💹</div>
-    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/17-1</small></h1>
+    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/17-2</small></h1>
     <div class="lockSub">SEKINE PRICE BOARD</div>
     <div id="lockMsg">⚠️ パスワードを3回間違えるとロックがかかります</div>
     <input id="pw" type="password" placeholder="パスワード" onkeydown="if(event.key==='Enter')unlock()">
@@ -587,7 +587,7 @@
       <div class="note">まとめて登録:1行に1品名。「品名,単価」の形式もOK<br>🔗連動を設定した品目は、相場を保存すると自動で「相場±円」に更新されます</div>
       <textarea class="bulk" id="bulkClient"></textarea>
       <button class="addBtn" style="width:100%" onclick="bulkAdd('client')">一括登録</button>
-      <button class="addBtn" style="width:100%;background:#c2410c;margin-top:8px" onclick="openImport()">📥 過去単価の確認画面を開く(版12/17-1)</button>
+      <button class="addBtn" style="width:100%;background:#c2410c;margin-top:8px" onclick="openImport()">📥 過去単価の確認画面を開く</button>
       <div class="tagList" id="clientItemTags" style="margin-top:10px"></div>
     </div>
   </div>
@@ -5154,7 +5154,7 @@ async function runImport(){
     await loadAll();
     IMP.busy = false;
     closeImport();
-    alert('✅ 取り込みが終わりました\n\n' + results.join('\n') + '\n\n相場タブで品名をタップすると履歴・グラフ、「📋表」や「🔎過去」で前の単価が見られます。');
+    alert('✅ 取り込みが終わりました\n\n' + results.join('\n') + '\n\n相場・取引先タブで品名をタップすると履歴・グラフ、「📋表」や「🔎過去」で前の単価が見られます。');
   }catch(e){
     saveErr(e, '取り込みに失敗しました');
   }finally{
