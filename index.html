@@ -340,7 +340,7 @@
 <div id="lock">
   <div class="lockCard" id="lockCard">
     <div class="lockLogo">💹</div>
-    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/17-2</small></h1>
+    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/18-1</small></h1>
     <div class="lockSub">SEKINE PRICE BOARD</div>
     <div id="lockMsg">⚠️ パスワードを3回間違えるとロックがかかります</div>
     <input id="pw" type="password" placeholder="パスワード" onkeydown="if(event.key==='Enter')unlock()">
@@ -1012,6 +1012,7 @@ const CONFIG_READY = db.collection('tankaConfig').doc('main').get().then(async d
     EC_SEEDED = !!v.emitCompSeeded;
     if(Array.isArray(v.shoueiDerived) && v.shoueiDerived.length) SH_DERIVED = cloneDerived(v.shoueiDerived);
     IMP_LAST = Number(v.kakoImportAt)||0;   // 版12/8-6 過去単価を前回取り込んだ日時
+    KAKO_AUTO = v.kakoAuto || {};            // 版12/18-1 自動で取り込んだ表(1回だけ)
   }
   if(!MIGRATED && !(d.exists && d.data().passcode)){
     // まだ引っ越し前:前の保存場所のパスワードで開けるように
@@ -4995,6 +4996,7 @@ function pastCSV(){
 const IMP_FILE = './kako-tanka.json';
 const IMP = { data:null, secs:[], busy:false };
 let IMP_LAST = 0;
+let KAKO_AUTO = {};
 // 名前をくらべるための形(空白・かっこを消す/真中→真鍮、錫→スズ など呼び方の違いをそろえる)
 function impNorm(s){
   return String(s||'').normalize('NFKC').toLowerCase()
@@ -5107,6 +5109,26 @@ function impTo(i, j, v){ IMP.secs[i].map[j].to = v; renderImport(); }
 function impAll(i, on){ IMP.secs[i].map.forEach(m=>m.on=on); renderImport(); }
 function impOnlyMatch(i){ IMP.secs[i].map.forEach(m=>m.on = m.to!=='__new__'); renderImport(); }
 
+
+/* 版12/18-1：kako-tanka.json で "auto":true の表は、アプリを開いたときに1回だけ自動で取り込む
+   （確認画面で「取り込む」を押さなくても入る）。前の単価・表にない品目は消さない。同じ日付の記録はアプリのほうを残す */
+async function autoImportKako(){
+  try{
+    await CONFIG_READY;
+    const r = await fetch(IMP_FILE + '?t=' + Date.now(), {cache:'no-store'}); if(!r.ok) return;
+    const J = await r.json(); const done = [];
+    for(const sec of (J.sections||[])){
+      if(!sec.auto || KAKO_AUTO[sec.key]) continue;
+      const tab = impTab(sec), target = impDefaultTarget(sec), comp = impComp(target, tab);
+      if(!comp) continue;   // 入れる先の会社がアプリにないときは入れない(確認画面から入れる)
+      const res = await impSection({sec, target, map:impBuildMap(sec, target), newName:sec.name}, comp);
+      KAKO_AUTO[sec.key] = Date.now();
+      await db.collection('tankaConfig').doc('main').set({kakoAuto:{[sec.key]:KAKO_AUTO[sec.key]}}, {merge:true});
+      done.push(sec.name + '：' + (res ? `${res.added}件を入れました` + (res.newItems ? `（新しい品目 ${res.newItems}）` : '') + (res.skipped ? `・同じ日付があったので${res.skipped}件はアプリのまま` : '') : ''));
+    }
+    if(done.length){ await loadAll(); alert('✅ 過去の単価を自動で取り込みました\n\n' + done.join('\n') + '\n\n品名をタップすると履歴・グラフで見られます。'); }
+  }catch(e){ console.warn('自動取り込み', e); }
+}
 async function runImport(){
   if(IMP.busy || !IMP.data) return;
   const plan = IMP.secs.filter(ps=>ps.target!=='__skip__' && ps.map.some(m=>m.on));
@@ -5278,7 +5300,7 @@ if(isIOS && !isStandalone) document.getElementById('lockInstallBtn').style.displ
 // sw.js(オフライン用)が無くてもエラーを出さない
 if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 
-Promise.all([loadAll(), loadAutoAll()]).then(()=>syncAutoLinks());
+Promise.all([loadAll(), loadAutoAll()]).then(()=>syncAutoLinks()).then(()=>autoImportKako());
 </script>
 </body>
 </html>
