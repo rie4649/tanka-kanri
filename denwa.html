@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>引き取りの依頼</title>
+<!-- 版 12/18-1：点検ラクラクの中の「電話依頼」のページを、引き取りの依頼の表だけにした（案A）。
+     ・電話依頼(phoneRequests)のうち「引き取り希望」があるものだけ。「電話欲しい」だけの依頼は出さない
+     ・急ぎ(大至急・至急・早急対応)が上、そのあと依頼日の新しい順。回収済みは下にうすく、次の日に消える
+     ・「回収済みにする」は、電話依頼・関根カレンダーと同じ印(pickupResult:"done")をつける。もう一度押すと戻る
+     ・読み込みは、開いたときの1回だけ（依頼日が1か月前から） -->
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#eef3f8;font-family:"Hiragino Kaku Gothic ProN","Meiryo",sans-serif;color:#1e293b}
+.bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;background:#1565c0;color:#fff;padding:8px 10px}
+.bar button{padding:12px 18px;border:none;border-radius:12px;background:#fff;color:#1565c0;font-size:18px;font-weight:bold;cursor:pointer}
+.bar h1{font-size:22px;margin:0;flex:1}
+.bar span{font-size:11px;opacity:.75}
+.wrap{padding:10px}
+.info{font-size:13px;color:#475569;margin:0 2px 8px}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;font-size:15px}
+th{background:#e2e8f0;color:#334155;font-weight:bold;padding:9px 8px;text-align:left;font-size:13px;white-space:nowrap}
+td{border-top:1px solid #e2e8f0;padding:10px 8px;vertical-align:middle}
+td.dt{white-space:nowrap;color:#475569}
+td.cn b{font-size:16px}
+.pk{font-size:12.5px;color:#1565c0;margin-top:2px}.pk.no{color:#94a3b8}.pk.ms{color:#b91c1c}
+.u{display:inline-block;border-radius:6px;padding:4px 9px;font-size:13px;font-weight:bold;white-space:nowrap}
+.u3{background:#dc2626;color:#fff}.u2{background:#f97316;color:#fff}.u1{background:#fde047;color:#713f12}.un{color:#cbd5e1}
+.kb{border:2px solid #16a34a;color:#15803d;background:#fff;border-radius:10px;padding:9px 12px;font-size:15px;font-weight:bold;white-space:nowrap;cursor:pointer;font-family:inherit}
+.kb.on{background:#16a34a;color:#fff}
+.kb:disabled{opacity:.5}
+tr.done td{color:#94a3b8;background:#f8fafc}tr.done td.cn b,tr.done td.ad a{color:#94a3b8}
+.empty{background:#fff;border-radius:10px;padding:30px 16px;text-align:center;color:#64748b;font-size:16px}
+.ad a{color:#1e293b;text-decoration:none}
+@media(max-width:720px){
+  table,tbody,tr,td{display:block;width:100%}
+  tr.hd{display:none}
+  tr{border-top:8px solid #eef3f8;padding:4px 0}
+  td{border:none;padding:4px 10px}
+  td.ac{text-align:right;padding-bottom:10px}
+  td.ug:has(.un){display:none}
+}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1e293b;color:#fff;padding:12px 20px;border-radius:12px;font-size:16px;display:none;z-index:5}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://rie4649.github.io/sekine-store/sekine-auth.js?v=1"></script>
+</head>
+<body>
+<div class="bar"><button onclick="location.href='index.html'">← 戻る</button><h1>🚚 引き取りの依頼</h1><span>版 12/18-1</span></div>
+<div class="wrap">
+  <p class="info" id="info">読み込んでいます…</p>
+  <div id="list"></div>
+</div>
+<div id="toast"></div>
+<script>
+const firebaseConfig={
+  apiKey:"AIzaSyD99MxOMnGplSQjV7830bS7-gdCBSM9DGY",
+  authDomain:"sekine-store.firebaseapp.com",
+  projectId:"sekine-store",
+  storageBucket:"sekine-store.firebasestorage.app",
+  messagingSenderId:"781856496751",
+  appId:"1:781856496751:web:e2e1e5de4cd803415a819a"
+};
+if(!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+const db=firebase.firestore(), col=db.collection("phoneRequests");
+const URG={"大至急":3,"至急":2,"早急対応":1};
+let ROWS=[];
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const TODAY=ymd(new Date());
+const WD="日月火水木金土";
+const md=s=>{const m=String(s||"").match(/(\d{4})-(\d{1,2})-(\d{1,2})/);if(!m)return esc(s||"");const d=new Date(+m[1],m[2]-1,+m[3]);return (d.getMonth()+1)+"/"+d.getDate()+"("+WD[d.getDay()]+")";};
+function toast(t){const e=document.getElementById("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2200);}
+function itemsText(it){ if(!it) return ""; const p=[];
+  if(it.holeDrum>0)p.push("穴ありドラム缶"+it.holeDrum+"本"); if(it.noHoleDrum>0)p.push("穴なしドラム缶"+it.noHoleDrum+"本");
+  if(it.flexBag>0)p.push("フレコン"+it.flexBag+"枚"); if(it.box>0)p.push("箱"+it.box+"個"); if(it.other)p.push(it.other); return p.join("・"); }
+function isPickup(r){ return (r.contents||[]).indexOf("引き取り希望")>=0; }
+const isDone=r=>r.pickupResult==="done";
+/* 回収済みは、その日のうちは下にうすく残し、次の日に消す */
+function visible(r){ if(!isPickup(r)) return false; if(!isDone(r)) return true;
+  const day=r.pickupDoneAt||r.pickupDate||""; return !day || day>=TODAY; }
+function draw(){
+  const L=ROWS.filter(visible).sort((a,b)=>(isDone(a)-isDone(b))||((URG[b.urgency]||0)-(URG[a.urgency]||0))||String(b.requestDate||"").localeCompare(String(a.requestDate||"")));
+  const n=L.filter(r=>!isDone(r)).length;
+  document.getElementById("info").textContent=n?("まだ回収していない引き取り "+n+"件"):"まだ回収していない引き取りはありません";
+  if(!L.length){ document.getElementById("list").innerHTML='<div class="empty">引き取りの依頼はありません</div>'; return; }
+  document.getElementById("list").innerHTML='<table><tr class="hd"><th></th><th>依頼日</th><th>会社名</th><th>住所</th><th>依頼内容</th><th>受付</th><th></th></tr>'+
+    L.map(r=>{ const u=URG[r.urgency]||0, dn=isDone(r);
+      const pk=dn?"":(r.pickupResult==="missed"?'<div class="pk ms">行けなかった</div>':r.pickupDate?'<div class="pk">回収 '+md(r.pickupDate)+(r.ampm?" "+esc(r.ampm):"")+'</div>':'<div class="pk no">回収日 未定</div>');
+      const naiyo=["引き取り",itemsText(r.items),r.contentsFree].filter(Boolean).join("・");
+      const ad=r.clientAddress?'<a href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(r.clientAddress)+'" target="_blank" rel="noopener">'+esc(r.clientAddress)+'</a>':'';
+      return '<tr class="'+(dn?"done":"")+'">'+
+        '<td class="ug">'+(u&&!dn?'<span class="u u'+u+'">'+esc(r.urgency)+'</span>':'<span class="un">―</span>')+'</td>'+
+        '<td class="dt">'+md(r.requestDate)+'</td>'+
+        '<td class="cn"><b>'+esc(r.client)+'</b>'+(r.clientDept?" "+esc(r.clientDept):"")+pk+'</td>'+
+        '<td class="ad">'+ad+'</td>'+
+        '<td>'+esc(naiyo)+'</td>'+
+        '<td>'+esc(r.staff||"")+'</td>'+
+        '<td class="ac"><button class="kb'+(dn?" on":"")+'" onclick="toggle(\''+r.id+'\',this)">'+(dn?"✓ 回収済み":"回収済みにする")+'</button></td></tr>'; }).join("")+'</table>';
+}
+async function toggle(id,btn){
+  const r=ROWS.find(x=>x.id===id); if(!r) return;
+  const to=isDone(r)?"":"done";
+  if(to==="done" && !confirm("「"+(r.client||"")+"」を回収済みにしますか？")) return;
+  btn.disabled=true;
+  try{
+    await col.doc(id).update({pickupResult:to, pickupDoneAt:to?TODAY:""});
+    r.pickupResult=to; r.pickupDoneAt=to?TODAY:""; draw(); toast(to?"回収済みにしました":"回収済みを取り消しました");
+  }catch(e){ btn.disabled=false; alert("保存できませんでした。通信を確かめて、もう一度押してください。"); }
+}
+(async function(){
+  try{
+    const d=new Date(); d.setMonth(d.getMonth()-1);
+    const s=await col.where("requestDate",">=",ymd(d)).get();   // 開いたときの1回だけ
+    ROWS=s.docs.map(x=>Object.assign({id:x.id},x.data()));
+    draw();
+  }catch(e){ document.getElementById("info").textContent=""; document.getElementById("list").innerHTML='<div class="empty">読み込めませんでした。通信を確かめて、開き直してください。</div>'; }
+})();
+</script>
+</body>
+</html>
