@@ -343,7 +343,7 @@
 <div id="lock">
   <div class="lockCard" id="lockCard">
     <div class="lockLogo">💹</div>
-    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/18-2</small></h1>
+    <h1>単価管理 <small style="font-size:11px;opacity:.6;font-weight:normal;margin-left:6px;">版 12/21-1</small></h1>
     <div class="lockSub">SEKINE PRICE BOARD</div>
     <div id="lockMsg">⚠️ パスワードを3回間違えるとロックがかかります</div>
     <input id="pw" type="password" placeholder="パスワード" onkeydown="if(event.key==='Enter')unlock()">
@@ -695,6 +695,20 @@
     <div class="note" id="inExistNote" style="display:none">📌 この日付には入力済みの記録があります。数字が入った品目は記録済みの値です。書き換えて保存すると<b>その記録が訂正されます</b>。</div>
     <div class="inDateRow" id="inBaseRow" style="display:none;background:#eef6ff;border-radius:8px;padding:8px;"><label>🔗 相場の基準日</label><input type="date" id="inBaseDate"><button class="miniBtn" onclick="calcFromBaseDate()">計算する</button></div>
     <div class="note" id="inBaseNote" style="display:none">🔗の付いた品目を、選んだ日の相場の値から自動で計算して入れます(計算後に手直しもできます)</div>
+    <div id="bulkAdj" style="background:#eaf4ff;border:2px solid #7cb3e8;border-radius:12px;padding:10px;margin:0 0 10px">
+      <div style="font-weight:bold;color:#1d4f86;font-size:14px;margin-bottom:6px">全品まとめて上げ下げ（1トンあたり）</div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <button class="miniBtn" id="baDown" onclick="baDir(-1)" style="border-radius:20px;padding:6px 12px;background:#1d4f86;color:#fff">下げ</button>
+        <button class="miniBtn" id="baUp" onclick="baDir(1)" style="border-radius:20px;padding:6px 12px">上げ</button>
+        <input type="number" inputmode="decimal" step="any" id="baAmt" placeholder="500" oninput="baHint()" style="width:100px;font-size:18px;text-align:right;padding:8px;border:1.5px solid #7cb3e8;border-radius:8px">
+        <span style="font-size:13px">円/トン</span>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+        <button class="miniBtn" onclick="baApply()" style="background:#1d4f86;color:#fff;padding:9px 14px;font-weight:bold">全部の品目に入れる</button>
+        <button class="miniBtn" onclick="baClear()" style="padding:9px 12px">入れた数字を消す</button>
+      </div>
+      <div id="baHintTx" style="font-size:12px;color:#456;margin-top:6px">金額を入れて押すと、前回の単価から上げ下げした数字が入ります。確かめてから保存してください。</div>
+    </div>
     <input class="searchBox" id="inSearch" style="width:100%;margin-bottom:8px" placeholder="🔍 品名で絞り込み" oninput="renderInList()">
     <div class="inDateRow blank" style="position:static;"><label>空欄の品目</label><select id="inBlankMode">
       <option value="same">変動なし(前回と同じ単価でこの日付に記録)</option>
@@ -2472,6 +2486,7 @@ function openInput(kind){
   setHalf(new Date().getDate()<=15 ? 'A' : 'B');
   document.getElementById('inSearch').value = '';
   document.getElementById('inBlankMode').value = 'same';
+  try{ BA_SET=[]; document.getElementById('baAmt').value=''; baDir(-1); }catch(e){}
   IN.existing = {};
   const hasManualLink = (target.items||[]).some(it=>it.link && it.link.mode==='manual');
   document.getElementById('inBaseRow').style.display = hasManualLink ? 'flex' : 'none';
@@ -2619,6 +2634,48 @@ function renderInList(){
   });
   document.getElementById('inList').innerHTML = html || '<div class="empty">該当する品名がありません</div>';
 }
+/* 版12/21-1: 全品まとめて上げ下げ(1トンあたりの金額で入れる。円/kgの品目は÷1000、円/トンの品目はそのまま) */
+let BA_DIR = -1, BA_SET = [];
+function baDir(d){
+  BA_DIR = d;
+  const dn=document.getElementById('baDown'), up=document.getElementById('baUp');
+  dn.style.background = d<0?'#1d4f86':''; dn.style.color = d<0?'#fff':'';
+  up.style.background = d>0?'#1d4f86':''; up.style.color = d>0?'#fff':'';
+  baHint();
+}
+function baStepFor(it, perT){
+  const u = String(it.u||'').trim().toLowerCase();
+  if(u==='' || u==='kg') return perT/1000;
+  if(u==='t' || u==='トン' || u==='ton') return perT;
+  return null; // ドラム・回など重さでない単位は対象外
+}
+function baHint(){
+  const a = parseFloat(document.getElementById('baAmt').value);
+  const el = document.getElementById('baHintTx');
+  if(!(a>0)){ el.textContent='金額を入れて押すと、前回の単価から上げ下げした数字が入ります。確かめてから保存してください。'; return; }
+  const k = +(BA_DIR*a/1000).toFixed(3);
+  el.textContent = `1トンあたり${BA_DIR<0?'−':'＋'}${fmtNum(a)}円 ＝ 1kgあたり${BA_DIR<0?'−':'＋'}${fmtNum(Math.abs(k))}円 を、前回の単価に足して入れます。`;
+}
+function baApply(){
+  const a = parseFloat(document.getElementById('baAmt').value);
+  if(!(a>0)){ toast('上げ下げする金額(1トンあたり)を入れてください'); return; }
+  const kind = IN.kind; const target = S[kind].list.find(c=>c.id===S[kind].currentId);
+  if(!target) return;
+  baClearSet(); let n=0, skip=0, kept=0;
+  (target.items||[]).forEach((it,idx)=>{
+    if(it.link && it.link.mode!=='manual') return;      // 連動の品目は自動で追いかける
+    if(it.fixed || it.p==null){ skip++; return; }        // 📌固定・前回なしは入れない
+    if(IN.values.hasOwnProperty(idx) && IN.values[idx]!==''){ kept++; return; }   // もう数字が入っている品目はそのまま
+    const st = baStepFor(it, BA_DIR*a);
+    if(st==null){ skip++; return; }
+    IN.values[idx] = String(+(it.p + st).toFixed(3));
+    BA_SET.push(idx); n++;
+  });
+  renderInList();
+  toast(`${n}品目に入れました${kept?`・${kept}品目は入力ずみのためそのまま`:''}${skip?`・${skip}品目は対象外のため空欄のまま`:''}。確かめてから保存してください`);
+}
+function baClearSet(){ BA_SET.forEach(i=>{ delete IN.values[i]; }); BA_SET = []; }
+function baClear(){ baClearSet(); renderInList(); toast('入れた数字を消しました'); }
 // 「なし」ボタン: その品目をこの日付で「単価なし」として記録する(もう一度押すと解除)
 function toggleNone(idx){
   IN.values[idx] = (IN.values[idx]==='none') ? '' : 'none';
